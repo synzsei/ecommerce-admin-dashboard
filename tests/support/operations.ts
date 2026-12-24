@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { inject, test as base } from "vitest";
 import { connectToDatabase } from "@/server/db/database";
 import { createDatabase } from "./postgres";
@@ -6,10 +7,17 @@ import { createStandIns } from "./stand-ins";
 async function createTestDependencies() {
   const database = await createDatabase({ template: inject("databaseTemplate") });
   const db = connectToDatabase(database.url);
+  const pool = db.$client;
+  const open = new Set<object>();
+  pool.on("connect", (connection) => open.add(connection));
+  pool.on("remove", (connection) => open.delete(connection));
   return {
     dependencies: { db, ...createStandIns() },
     async dispose() {
-      await db.$client.end();
+      await pool.end();
+      // The pool does not wait until its connections are closed, and dropping the database under
+      // one that is still open is an error.
+      while (open.size > 0) await once(pool, "remove");
       await database.drop();
     },
   };
