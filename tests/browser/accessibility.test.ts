@@ -59,6 +59,21 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("resetting a password is accessible, whether or not the link works", async ({
+      page,
+      addStaff,
+      askForReset,
+    }) => {
+      await page.goto("/forgot-password");
+      await expectAccessible(page);
+
+      await page.goto(await askForReset(await addStaff()));
+      await expectAccessible(page);
+
+      await page.goto("/reset-password/made-up");
+      await expectAccessible(page);
+    });
+
     test("being refused a page is accessible", async ({ page, addStaff }) => {
       await arriveAs(page, await addStaff({ role: "support" }));
 

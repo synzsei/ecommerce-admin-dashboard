@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { PASSWORD_LENGTH } from "./password";
 
+export const nameInput = z.string().trim().min(1, "Enter your name.");
+
 /** In lowercase, as sign-in expects. */
 export const emailInput = z
   .string()

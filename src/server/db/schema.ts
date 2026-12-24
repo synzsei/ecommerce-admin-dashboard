@@ -135,6 +135,21 @@ export const invitation = pgTable(
   ],
 );
 
+/** A link with which a Staff Member can choose a new password. All of theirs go once they have one. */
+export const passwordReset = pgTable(
+  "password_reset",
+  {
+    /** Only the emailed link holds the token itself, as with Invitations. */
+    tokenHash: text().primaryKey(),
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id, { onDelete: "cascade" }),
+    sentAt: moment().notNull(),
+    expiresAt: moment().notNull(),
+  },
+  (table) => [index().on(table.staffMemberId)],
+);
+
 /**
  * The Activity Log. A trigger, which only its migration shows, makes the database refuse to change
  * or delete a row.

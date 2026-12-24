@@ -42,7 +42,7 @@ You need Node.js 22.12 or later, [pnpm](https://pnpm.io) and Docker.
 
 There is no sign-up page: the setup script creates the first Owner, and everyone else needs an
 Invitation from the Staff page. Locally, emails are written to the terminal that runs `pnpm dev`, so
-follow the link from there.
+follow the link from there. Uploaded images go to the folder `.images`.
 
 To run the setup script without questions, give it `STORE_NAME`, `OWNER_NAME`, `OWNER_EMAIL` and
 `OWNER_PASSWORD` as environment variables.
@@ -57,9 +57,12 @@ To run the setup script without questions, give it `STORE_NAME`, `OWNER_NAME`, `
 | `EMAIL_DELIVERY`     | `log` writes emails to the terminal, links included; `resend` sends them through [Resend](https://resend.com) |
 | `RESEND_API_KEY`     | Only for `resend`: a key that may send emails                                                                 |
 | `EMAIL_FROM`         | Only for `resend`: the sender, at a domain verified with Resend                                               |
+| `IMAGE_STORAGE`      | `folder` keeps uploaded images on this computer; `blob` in [Vercel Blob](https://vercel.com/docs/vercel-blob) |
+| `IMAGE_FOLDER`       | Only for `folder`: which one                                                                                  |
 
 On Vercel, each of these is set separately for Production and for Preview, as described below. Vercel
-itself provides `VERCEL_ENV`, `VERCEL_BRANCH_URL` and `VERCEL_URL`, which give a preview its address.
+itself provides `VERCEL_ENV`, `VERCEL_BRANCH_URL` and `VERCEL_URL`, which give a preview its address,
+and the settings for its Blob store.
 
 ## Put it online
 
@@ -82,9 +85,14 @@ its SQL, and put it into a new one made with `pnpm db:generate --custom`.
 | `EMAIL_DELIVERY`     | `resend`                                   | `log`: emails appear in the runtime logs     |
 | `RESEND_API_KEY`     | A key with sending access only             | Leave out                                    |
 | `EMAIL_FROM`         | The sender                                 | Leave out                                    |
+| `IMAGE_STORAGE`      | `blob`                                     | `blob`                                       |
+| `IMAGE_FOLDER`       | Leave out                                  | Leave out                                    |
 
 - **Never tick both environments for `DATABASE_URL`.** Previews would then migrate and change the live
   database.
+- For images, create a Blob store with public access under the Vercel project's Storage tab, and
+  connect it to both environments. They can share it: every image has a name of its own, and only the
+  database that knows an image removes it. Until then, everything works but uploads.
 - Neon's connection strings end in `sslmode=require`. Change that to `sslmode=verify-full`, which is
   what it means today, to avoid a warning in the logs.
 - Make the `preview` branch while the project is still empty, so that it holds nothing from the live
@@ -130,9 +138,9 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
-  business rules live here. Only setting up the Store, following an Invitation and signing in have
-  no acting Staff Member. An operation throws `RefusedError` when a rule forbids the change, with a
-  message that pages may show.
+  business rules live here. Only setting up the Store, following an Invitation, signing in and
+  resetting a forgotten password have no acting Staff Member. An operation throws `RefusedError` when
+  a rule forbids the change, with a message that pages may show.
   Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
   call them.
 - `src/operations/activity.ts`: the Activity Log. Every operation by which a Staff Member changes the
@@ -157,9 +165,12 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values. The server
   puts the Staff Member's Theme Preset, Corner Radius and mode on the `html` element, and everything
   follows from there.
-- `src/server`: the database, email, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
-  and the real dependencies that operations run with.
-- `src/app/api/auth`: the one HTTP endpoint. Signing in and out goes through Better Auth here, rather
+- `src/server`: the database, email, image storage, sign-in
+  ([Better Auth](docs/adr/0001-self-hosted-better-auth.md)) and the real dependencies that operations run with.
+- `src/operations/image-input.ts`: which images may be uploaded, for whatever they are of. An operation
+  passes the file's content through `readImage` before it saves it.
+- `src/app/api/auth`: the one HTTP endpoint, besides `src/app/images`, which only serves images kept in
+  a folder. Signing in and out goes through Better Auth here, rather
   than through Server Actions, so that its limit on repeated attempts applies. Anything else Better
   Auth could serve is refused.
 - `tests/operations`: nearly all tests. Each gets an empty database, and stand-ins for email, image

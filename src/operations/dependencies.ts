@@ -1,3 +1,4 @@
+import type { Image } from "./image-input";
 import type { Database } from "@/server/db/database";
 
 export type Clock = { now(): Date };
@@ -7,7 +8,7 @@ export type EmailSender = {
 };
 
 export type ImageStorage = {
-  save(image: { contentType: string; bytes: Uint8Array }): Promise<{ url: string }>;
+  save(image: Image): Promise<{ url: string }>;
   remove(url: string): Promise<void>;
 };
 

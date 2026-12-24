@@ -148,8 +148,15 @@ test.describe("on a phone 360 px wide", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test("nothing scrolls sideways", async ({ page, invite }) => {
-    for (const path of ["/sign-in", (await invite("support")).path, "/invitation/made-up"]) {
+  test("nothing scrolls sideways", async ({ page, addStaff, askForReset, invite }) => {
+    for (const path of [
+      "/sign-in",
+      (await invite("support")).path,
+      "/invitation/made-up",
+      "/forgot-password",
+      await askForReset(await addStaff()),
+      "/reset-password/made-up",
+    ]) {
       await page.goto(path);
       expect(await sidewaysScroll(page), path).toBe(0);
     }

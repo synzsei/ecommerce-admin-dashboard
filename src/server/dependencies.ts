@@ -4,6 +4,7 @@ import { getAddress } from "./address";
 import { connectToDatabase } from "./db/database";
 import { sendEmail } from "./email";
 import { requireEnv } from "./env";
+import { removeImage, saveImage } from "./images";
 
 function connect() {
   const db = connectToDatabase(requireEnv("DATABASE_URL"));
@@ -26,11 +27,7 @@ export function getDependencies(): Dependencies {
     db: connect(),
     clock: { now: () => new Date() },
     email: { send: sendEmail },
-    // No operation stores images yet.
-    images: {
-      save: () => Promise.reject(new Error("Storing images is not available yet.")),
-      remove: () => Promise.reject(new Error("Storing images is not available yet.")),
-    },
+    images: { save: saveImage, remove: removeImage },
     addressOf: (path) => new URL(path, getAddress()).href,
   };
   return dependencies;

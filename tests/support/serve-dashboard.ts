@@ -1,19 +1,25 @@
 /*
  * Serves the built dashboard for the browser tests, on a database of its own that is
- * prepared by the real setup script and dropped when the tests are done.
+ * prepared by the real setup script and dropped when the tests are done, as is its image folder.
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { owner, latecomer } from "./people";
 import { assertPostgresVersion, createDatabase } from "./postgres";
 
 await assertPostgresVersion();
 const database = await createDatabase({ name: process.env.DASHBOARD_DATABASE });
+const imageFolder = await mkdtemp(join(tmpdir(), "dashboard-images-"));
 const env = {
   ...process.env,
   DATABASE_URL: database.url,
   BETTER_AUTH_SECRET: "only-used-by-browser-tests-0123456789",
   EMAIL_DELIVERY: "log",
+  IMAGE_STORAGE: "folder",
+  IMAGE_FOLDER: imageFolder,
 };
 
 function run(command: string, args: string[], extraEnv: Record<string, string> = {}) {
@@ -42,4 +48,5 @@ try {
   await once(server, "exit");
 } finally {
   await database.drop();
+  await rm(imageFolder, { recursive: true });
 }

@@ -1,8 +1,10 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** The pages for people who are not signed in: sign-in itself, and the links in Invitations. */
-const isPublic = (path: string) => path === "/sign-in" || path.startsWith("/invitation/");
+/** The pages for people who are not signed in: signing in, and where the links in emails lead. */
+const isPublic = (path: string) =>
+  ["/sign-in", "/forgot-password"].includes(path) ||
+  ["/invitation/", "/reset-password/"].some((start) => path.startsWith(start));
 
 /**
  * Sends visitors without a session cookie to sign-in, whatever other address they ask for.

@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
+import { ChangeMessage } from "@/components/change-message";
+import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
@@ -58,12 +60,14 @@ export default async function BuildingBlocksPage() {
               Link
             </a>
             <ExampleMenu />
-            <Avatar name="Ada Park" />
+            <Avatar name="Ada Park" image={null} />
+            <Avatar name="Ada Park" image={null} size="large" />
           </div>
         </Card>
         <Card title="Inputs" className="sm:col-span-2">
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
+          <NewPasswordField label="New password" />
           <SelectField label="Select">
             <option>First option</option>
             <option>Second option</option>
@@ -91,6 +95,10 @@ export default async function BuildingBlocksPage() {
               <StatusDot tone="error" /> Error
             </span>
           </p>
+        </Card>
+        <Card title="Change messages" className="sm:col-span-2">
+          <ChangeMessage result={{ text: "Your name was changed.", isProblem: false }} />
+          <ChangeMessage result={{ text: "That did not work. Try again.", isProblem: true }} />
         </Card>
         <Card title="Chart colors" className="sm:col-span-2">
           <div aria-hidden className="mt-auto flex h-24 items-end gap-1">

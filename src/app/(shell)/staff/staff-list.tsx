@@ -1,7 +1,9 @@
 "use client";
 
+import { useChange } from "@/app/use-change";
 import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
+import { ChangeMessage } from "@/components/change-message";
 import {
   Menu,
   MenuContent,
@@ -16,7 +18,6 @@ import { StatusDot } from "@/components/status-dot";
 import { roleNames, type Role } from "@/operations/roles";
 import type { ListedStaffMember } from "@/operations/staff";
 import { deactivateStaffMember, changeStaffRole, reactivateStaffMember } from "./actions";
-import { useChange } from "./use-change";
 
 type StaffListProps = {
   staff: ListedStaffMember[];
@@ -26,19 +27,19 @@ type StaffListProps = {
 
 /** Everyone who works or worked on the Store, each with a menu for what can be changed. */
 export function StaffList({ staff, roles }: StaffListProps) {
-  const { change, isPending, message } = useChange();
+  const { isPending, result, change } = useChange();
 
   return (
     <>
-      {message}
+      <ChangeMessage result={result} />
       <ul className="flex flex-col">
-        {staff.map(({ id, name, email, role, isDeactivated, canChange }) => (
+        {staff.map(({ id, name, email, image, role, isDeactivated, canChange }) => (
           <li
             key={id}
             className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-border py-4 first:border-t-0"
           >
             <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
-              <Avatar name={name} />
+              <Avatar name={name} image={image} />
               <div className="min-w-0">
                 <p className="font-medium wrap-anywhere">{name}</p>
                 <p className="text-muted-foreground wrap-anywhere">{email}</p>

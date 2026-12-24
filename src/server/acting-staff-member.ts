@@ -1,21 +1,26 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import type { StaffMember } from "@/operations/staff-member";
-import { getAuth } from "./auth";
+import { findSignedIn, getAuth } from "./auth";
 
-/** The signed-in Staff Member behind this request, if any. Looked up once per request. */
-export const findActingStaffMember = cache(async (): Promise<StaffMember | null> => {
+/** Looked up once per request. */
+const findSignedInHere = cache(async () => {
   // Reading the headers first tells Next.js, while building, that the page needs a request.
   const requestHeaders = await headers();
-  const session = await getAuth().api.getSession({ headers: requestHeaders });
-  // Deactivating ends every session, but someone may have been signing in at that very moment.
-  if (!session || session.user.deactivatedAt) return null;
-  const { id, name, email, role } = session.user;
-  return { id, name, email, role };
+  return findSignedIn(getAuth(), requestHeaders);
 });
+
+/** The signed-in Staff Member behind this request, if any. */
+export async function findActingStaffMember() {
+  return (await findSignedInHere())?.actor ?? null;
+}
+
+/** For what also needs to know which of their sessions the acting Staff Member is using. */
+export async function requireSignedIn() {
+  return (await findSignedInHere()) ?? redirect("/sign-in");
+}
 
 /** For every page in the dashboard's shell, and what it calls: who is acting, or off to sign-in. */
 export async function requireActingStaffMember() {
-  return (await findActingStaffMember()) ?? redirect("/sign-in");
+  return (await requireSignedIn()).actor;
 }

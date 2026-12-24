@@ -15,11 +15,11 @@ export async function setUpFernway(dependencies: Dependencies) {
   return result.owner;
 }
 
-/** The token in the link of the newest email to this address. */
+/** The token in the link of the newest email to this address, whatever the link is for. */
 export function readToken({ email }: Pick<DependenciesWithInbox, "email">, to: string) {
   const newest = email.messages.findLast((message) => message.to === to);
-  const token = /\/invitation\/(\S+)/.exec(newest?.text ?? "")?.[1];
-  if (!token) throw new Error(`Expected an Invitation to have been sent to ${to}`);
+  const token = /\/(?:invitation|reset-password)\/(\S+)/.exec(newest?.text ?? "")?.[1];
+  if (!token) throw new Error(`Expected a link to have been sent to ${to}`);
   return token;
 }
 

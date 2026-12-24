@@ -21,10 +21,11 @@ export async function listStaff({ db }: Dependencies, actor: StaffMember) {
       staffMember.email,
     );
 
-  return found.map(({ id, name, email, role, deactivatedAt }) => ({
+  return found.map(({ id, name, email, image, role, deactivatedAt }) => ({
     id,
     name,
     email,
+    image,
     role,
     isDeactivated: deactivatedAt !== null,
     /** Whether the acting Staff Member may give them another Role, deactivate and reactivate them. */
@@ -53,7 +54,13 @@ async function changeStaffMember(
   await db.transaction(async (tx) => {
     // Whoever has the Store's row goes first. Anyone else waits here, then sees what they changed.
     await tx.select({ id: store.id }).from(store).for("update");
-    const [person] = await tx.select().from(staffMember).where(eq(staffMember.id, id));
+    const [person] = await tx
+      .select()
+      .from(staffMember)
+      .where(eq(staffMember.id, id))
+      // Before their sessions, as when they change their password: in another order, each could end
+      // up waiting for the other.
+      .for("no key update");
     if (!person) throw new RefusedError("This Staff Member does not exist.");
     requirePermission(actor, permissionToManage(person.role));
     const change = await decide(person, tx);
@@ -131,7 +138,7 @@ export async function reactivate(dependencies: Dependencies, actor: StaffMember,
 }
 
 /** Whether someone who gave the right password gets in. Nobody is acting yet. */
-export async function maySignIn({ db }: Dependencies, id: string) {
+export async function maySignIn({ db }: Pick<Dependencies, "db">, id: string) {
   const isActive = and(eq(staffMember.id, id), isNull(staffMember.deactivatedAt));
   return (await db.$count(staffMember, isActive)) > 0;
 }

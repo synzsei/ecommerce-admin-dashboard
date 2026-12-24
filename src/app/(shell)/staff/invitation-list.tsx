@@ -1,10 +1,11 @@
 "use client";
 
+import { useChange } from "@/app/use-change";
 import { Button } from "@/components/button";
+import { ChangeMessage } from "@/components/change-message";
 import { StatusDot } from "@/components/status-dot";
 import type { InvitationStatus } from "@/operations/invitations";
 import { resend, revoke } from "./actions";
-import { useChange } from "./use-change";
 
 const statusLooks = {
   pending: { label: "Pending", tone: "warning" },
@@ -24,11 +25,11 @@ export type InvitationRow = {
 };
 
 export function InvitationList({ invitations }: { invitations: InvitationRow[] }) {
-  const { change, isPending, message } = useChange();
+  const { isPending, result, change } = useChange();
 
   return (
     <>
-      {message}
+      <ChangeMessage result={result} />
       <ul className="flex flex-col">
         {invitations.map(({ id, email, status, details, canChange }) => (
           <li
