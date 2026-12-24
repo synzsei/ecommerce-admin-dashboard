@@ -1,4 +1,6 @@
+import { symmetricEncrypt } from "better-auth/crypto";
 import type { Clock, EmailSender, ImageStorage } from "@/operations/dependencies";
+import { testSecret } from "./secret";
 
 export function createClock(start = new Date("2026-03-10T09:00:00Z")) {
   let current = start;
@@ -37,12 +39,13 @@ export function createImageStorage() {
   } satisfies ImageStorage & Record<string, unknown>;
 }
 
-/** Every stand-in. Only the database is real. */
+/** Every stand-in. Only the database and the encryption are real. */
 export function createStandIns() {
   return {
     clock: createClock(),
     email: createInbox(),
     images: createImageStorage(),
+    encrypt: (text: string) => symmetricEncrypt({ key: testSecret, data: text }),
     addressOf: (path: string) => `https://dashboard.test${path}`,
   };
 }

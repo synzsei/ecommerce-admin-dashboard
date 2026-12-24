@@ -13,7 +13,10 @@ import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
 import { requestPasswordReset } from "@/operations/password-reset";
 import type { Role } from "@/operations/roles";
+import type { StaffMember } from "@/operations/staff-member";
+import { startTwoFactorSetup, turnOnTwoFactor } from "@/operations/two-factor";
 import { connectToDatabase, type Database } from "@/server/db/database";
+import { readCode } from "./authenticator";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
 import { createClock, createStandIns } from "./stand-ins";
@@ -54,9 +57,11 @@ const visitFromNewAddress = (workerIndex: number) => ({
 
 export const test = base.extend<
   {
+    addedStaff: Map<string, StaffMember>;
     addStaff: (person?: NewStaffMember) => Promise<Person>;
     invite: (role: Role) => Promise<{ email: string; path: string }>;
     askForReset: (person: Person) => Promise<string>;
+    turnOnTwoFactor: (person: Person) => Promise<string>;
     addCategories: (count: number) => Promise<string>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
@@ -89,11 +94,17 @@ export const test = base.extend<
     { scope: "worker" },
   ],
 
+  /** Whom addStaff added, by email. */
+  addedStaff: async ({}, provide) => {
+    await provide(new Map());
+  },
+
   /** Adds a Staff Member for this test alone, whose choices no other test sees. */
-  addStaff: async ({ db }, provide) => {
+  addStaff: async ({ db, addedStaff }, provide) => {
     await provide(async ({ role = "owner", appearance = {} } = {}) => {
       const person = newPerson();
       const added = await addDirectly(db, { ...person, role });
+      addedStaff.set(person.email, added);
       if (appearance !== "the Store's default") {
         await changeAppearance(withStandIns(db), added, { ...initialAppearance, ...appearance });
       }
@@ -109,6 +120,18 @@ export const test = base.extend<
       const { email } = newPerson();
       await inviteStaffMember(dependencies, inviter, { email, role });
       return { email, path: `/invitation/${readToken(dependencies, email)}` };
+    });
+  },
+
+  /** Makes signing in ask this person, from addStaff, for a code. Returns what their app scanned. */
+  turnOnTwoFactor: async ({ db, addedStaff }, provide) => {
+    await provide(async ({ email, password }) => {
+      const dependencies = withStandIns(db);
+      const actor = addedStaff.get(email)!;
+      const { key, uri } = await startTwoFactorSetup(dependencies, actor);
+      const code = readCode(uri, dependencies.clock.now());
+      await turnOnTwoFactor(dependencies, actor, { key, code, password });
+      return uri;
     });
   },
 

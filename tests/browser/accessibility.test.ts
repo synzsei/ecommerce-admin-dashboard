@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { contrast } from "../support/colors";
 import { themePresets } from "@/operations/appearance";
-import { arriveAs, arriveAsOwner, pagePaths, test } from "../support/visitor";
+import { arriveAs, arriveAsOwner, pagePaths, signIn, test } from "../support/visitor";
 
 /** Checks what is on screen against WCAG 2.2 AA, contrast included. */
 async function expectAccessible(page: Page, { except = [] as string[] } = {}) {
@@ -48,6 +48,45 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByLabel("Password").fill("wrong password");
       await page.getByRole("button", { name: "Sign in" }).click();
       await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("signing in with a code is accessible, also after a mistake", async ({
+      page,
+      addStaff,
+      turnOnTwoFactor,
+    }) => {
+      const person = await addStaff();
+      await turnOnTwoFactor(person);
+      await signIn(page, person);
+      await expect(page.getByLabel("Code from your authenticator app")).toBeVisible();
+      await expectAccessible(page);
+
+      await page.getByLabel("Code from your authenticator app").fill("not a code");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByText("That code is not right.")).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("setting up two-factor and changing it is accessible", async ({
+      page,
+      addStaff,
+      turnOnTwoFactor,
+    }) => {
+      const person = await addStaff();
+      await arriveAs(page, person);
+      await page.goto("/profile");
+      await page.getByRole("button", { name: "Set up" }).click();
+      await expect(page.getByRole("img", { name: /QR code/ })).toBeVisible();
+      await expectAccessible(page);
+
+      await turnOnTwoFactor(person);
+      await page.reload();
+      await page.getByRole("button", { name: "Make new backup codes" }).click();
+      await page.getByLabel("Your password").fill(person.password);
+      await expectAccessible(page);
+      await page.getByRole("button", { name: "Make new backup codes" }).click();
+      await expect(page.getByRole("button", { name: "I have saved them" })).toBeVisible();
       await expectAccessible(page);
     });
 

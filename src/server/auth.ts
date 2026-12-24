@@ -1,31 +1,16 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { verifyPassword } from "better-auth/crypto";
-import { eq } from "drizzle-orm";
+import { APIError } from "better-auth/api";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { PASSWORD_LENGTH } from "@/operations/password";
-import { passwordOf } from "@/operations/set-password";
 import { maySignIn } from "@/operations/staff";
 import type { StaffMember } from "@/operations/staff-member";
 import { getAddress, deploymentAddresses } from "./address";
+import { checkSignInAgain } from "./check-sign-in-again";
 import type { Database } from "./db/database";
 import * as schema from "./db/schema";
 import { getDependencies } from "./dependencies";
 import { requireEnv } from "./env";
-
-/**
- * Checks a password again once its session exists. Without that, whoever signs in with the old
- * password while it is being changed could get a session just after the others were ended.
- */
-async function isPasswordOf(db: Database, staffMemberId: string, password: string) {
-  const [found] = await db
-    .select({ hash: schema.account.password })
-    .from(schema.account)
-    .where(passwordOf(staffMemberId))
-    // Waits for a change that is under way.
-    .for("share");
-  return found?.hash ? verifyPassword({ hash: found.hash, password }) : false;
-}
 
 type AuthSettings = { baseURL: string; trustedOrigins?: string[]; secret: string };
 
@@ -41,15 +26,12 @@ export function createAuth(db: Database, settings: AuthSettings) {
       minPasswordLength: PASSWORD_LENGTH.min,
       maxPasswordLength: PASSWORD_LENGTH.max,
     },
-    hooks: {
-      after: createAuthMiddleware(async ({ path, body, context }) => {
-        if (path !== "/sign-in/email" || !context.newSession) return;
-        const { session, user } = context.newSession;
-        if (await isPasswordOf(db, user.id, body.password)) return;
-        await db.delete(schema.session).where(eq(schema.session.id, session.id));
-        throw new APIError("UNAUTHORIZED", { message: "The password was just changed." });
-      }),
-    },
+    plugins: [
+      // Only asks for codes. Turning that on and off are store operations. It would also let a
+      // browser ask to be trusted and skip the code next time, so that trust ends at once.
+      twoFactor({ trustDeviceMaxAge: 0 }),
+      checkSignInAgain(db),
+    ],
     // Records when a session was last used, though not again within these seconds.
     session: { updateAge: 5 * 60 },
     user: {
