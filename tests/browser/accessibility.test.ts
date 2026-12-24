@@ -1,0 +1,103 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
+import { contrast } from "../support/colors";
+import { arriveAsOwner, pagePaths, test } from "../support/visitor";
+
+/** Checks what is on screen against WCAG 2.2 AA, contrast included. */
+async function expectAccessible(page: Page, { except = [] as string[] } = {}) {
+  const { violations, passes } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+    .disableRules(except)
+    .analyze();
+  const problems = violations.map(({ id, nodes }) => ({
+    id,
+    where: nodes.map((node) => `${node.target.join(" ")}: ${node.failureSummary}`),
+  }));
+  expect(problems, page.url()).toEqual([]);
+  expect(passes.map(({ id }) => id)).toContain("color-contrast");
+}
+
+/** The contrast between the focused element's outline and whatever it is drawn over. */
+async function focusContrast(page: Page) {
+  const { name, outline, behind } = await page.evaluate(() => {
+    const focused = document.activeElement!;
+    let surface = focused.parentElement!;
+    while (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") {
+      surface = surface.parentElement!;
+    }
+    const { outlineStyle, outlineColor } = getComputedStyle(focused);
+    return {
+      name: focused.getAttribute("aria-label") ?? focused.textContent,
+      outline: outlineStyle === "solid" ? outlineColor : undefined,
+      behind: getComputedStyle(surface).backgroundColor,
+    };
+  });
+  return { name, contrast: outline ? contrast(outline, behind) : 0 };
+}
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`in ${colorScheme} mode`, () => {
+    test.use({ colorScheme });
+
+    test("signing in is accessible, also after a mistake", async ({ page }) => {
+      await page.goto("/sign-in");
+      await expectAccessible(page);
+
+      await page.getByLabel("Email").fill("nobody@fernway.test");
+      await page.getByLabel("Password").fill("wrong password");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
+      await expectAccessible(page);
+    });
+
+    test("every page is accessible", async ({ page }) => {
+      await arriveAsOwner(page);
+
+      for (const path of pagePaths) {
+        await page.goto(path);
+        await expectAccessible(page);
+      }
+    });
+
+    test("keyboard focus stands out on every surface", async ({ page }) => {
+      await arriveAsOwner(page);
+      // The current page fills its icon in the rail, so check that here and the rest below.
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Tab");
+      const dashboard = await focusContrast(page);
+      expect(dashboard.name).toBe("Dashboard");
+      expect(dashboard.contrast).toBeGreaterThan(3);
+
+      await page.goto("/building-blocks");
+      const stops = await page.locator("a, button:enabled, input").count();
+      for (let stop = 0; stop < stops; stop++) {
+        await page.keyboard.press("Tab");
+        const focus = await focusContrast(page);
+        expect(focus.contrast, `focus on ${focus.name}`).toBeGreaterThan(3);
+      }
+    });
+
+    test("the open menus are accessible", async ({ page }) => {
+      await arriveAsOwner(page);
+
+      for (const name of ["Light or dark", "Ada Park"]) {
+        await page.getByRole("button", { name }).click();
+        await expect(page.getByRole("menu")).toBeVisible();
+        // An open menu floats over the page, outside of its landmarks.
+        await expectAccessible(page, { except: ["region"] });
+        await page.keyboard.press("Escape");
+      }
+    });
+  });
+}
+
+test("a segmented meter tells screen readers its value", async ({ page }) => {
+  await arriveAsOwner(page);
+  await page.goto("/building-blocks");
+
+  const meter = page.getByRole("meter", { name: "Paid Orders shipped" });
+
+  await expect(meter).toHaveAttribute("aria-valuenow", "18");
+  await expect(meter).toHaveAttribute("aria-valuemax", "24");
+  await expect(meter).toHaveAttribute("aria-valuetext", "18 of 24");
+});
