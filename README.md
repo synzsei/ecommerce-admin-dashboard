@@ -58,6 +58,50 @@ To run the setup script without questions, give it `STORE_NAME`, `OWNER_NAME`, `
 | `RESEND_API_KEY`     | Only for `resend`: a key that may send emails                                                                 |
 | `EMAIL_FROM`         | Only for `resend`: the sender, at a domain verified with Resend                                               |
 
+On Vercel, each of these is set separately for Production and for Preview, as described below. Vercel
+itself provides `VERCEL_ENV`, `VERCEL_BRANCH_URL` and `VERCEL_URL`, which give a preview its address.
+
+## Put it online
+
+The live site runs on [Vercel](https://vercel.com), with its database in a [Neon](https://neon.com)
+project of its own: Postgres 18 in Singapore, next to where `vercel.json` runs the app. Every push to `main` goes live, and every push to another branch gets a preview.
+Both are built with the command in `vercel.json`, which applies the migrations first; if one fails,
+nothing is released. The previous version keeps running on the migrated database until the new one is
+ready, so a migration must not break it: remove a column only after a release that no longer uses it.
+
+A migration older than the last one applied is skipped without an error. So if another branch's
+migration went live first, delete yours and run `pnpm db:generate` again before merging.
+
+| Setting              | Production                                 | Preview                                      |
+| -------------------- | ------------------------------------------ | -------------------------------------------- |
+| `DATABASE_URL`       | Pooled connection to Neon's default branch | Pooled connection to Neon's `preview` branch |
+| `BETTER_AUTH_SECRET` | A secret of its own                        | Another secret                               |
+| `BETTER_AUTH_URL`    | The live address                           | Leave out: previews use their own address    |
+| `EMAIL_DELIVERY`     | `resend`                                   | `log`: emails appear in the runtime logs     |
+| `RESEND_API_KEY`     | A key with sending access only             | Leave out                                    |
+| `EMAIL_FROM`         | The sender                                 | Leave out                                    |
+
+- **Never tick both environments for `DATABASE_URL`.** Previews would then migrate and change the live
+  database.
+- Neon's connection strings end in `sslmode=require`. Change that to `sslmode=verify-full`, which is
+  what it means today, to avoid a warning in the logs.
+- Make the `preview` branch while the project is still empty, so that it holds nothing from the live
+  Store, and without an expiry date.
+- All previews share the `preview` branch. If two of them bring different migrations and one stops
+  working, empty that branch's database and set up its Store again.
+
+Create the first Owner from your own computer, once for each database. Paste its connection string
+when the command waits; it is not shown, and is forgotten afterwards.
+
+```bash
+(read -rs DATABASE_URL && export DATABASE_URL && pnpm store:setup)
+```
+
+To check that email works, invite someone from the live site's Staff page, at an address that no Staff
+Member has yet.
+
+Scheduled jobs may run at most once a day on Vercel's Hobby plan. There are none yet.
+
 ## Tests and checks
 
 Both kinds of test need Postgres running (`pnpm db:up`). They create databases of their own and

@@ -1,13 +1,15 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { PASSWORD_LENGTH } from "@/operations/password";
+import { getAddress, deploymentAddresses } from "./address";
 import * as schema from "./db/schema";
 import { getDependencies } from "./dependencies";
 import { requireEnv } from "./env";
 
 function createAuth() {
   return betterAuth({
-    baseURL: requireEnv("BETTER_AUTH_URL"),
+    baseURL: getAddress(),
+    trustedOrigins: deploymentAddresses,
     secret: requireEnv("BETTER_AUTH_SECRET"),
     database: drizzleAdapter(getDependencies().db, { provider: "pg", schema }),
     emailAndPassword: {
