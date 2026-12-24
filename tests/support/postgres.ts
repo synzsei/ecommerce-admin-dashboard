@@ -27,15 +27,22 @@ export async function assertPostgresVersion() {
   }
 }
 
-/** Creates a database with a unique name, optionally as a copy of another. */
-export async function createDatabase({ template = "template1" } = {}) {
-  const name = `dashboard_test_${randomBytes(8).toString("hex")}`;
-  await onServer((client) => client.query(`CREATE DATABASE ${name} TEMPLATE ${template}`));
+export function newDatabaseName() {
+  return `dashboard_test_${randomBytes(8).toString("hex")}`;
+}
+
+export function databaseUrl(name: string) {
   const url = new URL(serverUrl);
   url.pathname = `/${name}`;
+  return url.href;
+}
+
+/** Creates a database, optionally as a copy of another. */
+export async function createDatabase({ name = newDatabaseName(), template = "template1" } = {}) {
+  await onServer((client) => client.query(`CREATE DATABASE ${name} TEMPLATE ${template}`));
   return {
     name,
-    url: url.href,
+    url: databaseUrl(name),
     drop: () => onServer((client) => client.query(`DROP DATABASE ${name} WITH (FORCE)`)),
   };
 }

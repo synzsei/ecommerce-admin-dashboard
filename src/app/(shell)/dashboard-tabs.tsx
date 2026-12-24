@@ -7,6 +7,7 @@ export function DashboardTabs() {
       tabs={[
         { href: "/", label: "Overview" },
         { href: "/profile", label: "Your profile" },
+        { href: "/appearance", label: "Appearance" },
       ]}
     />
   );

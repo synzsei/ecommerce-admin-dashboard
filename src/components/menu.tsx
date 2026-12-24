@@ -52,16 +52,27 @@ export function MenuItem(props: MenuItemProps) {
   return <DropdownMenu.Item className={itemStyle} {...props} />;
 }
 
-type MenuRadioGroupProps = {
+type MenuRadioGroupProps<Value extends string> = {
   label: string;
-  value: string;
-  onChange: (value: string) => void;
+  value: Value;
+  onChange: (value: Value) => void;
   children: React.ReactNode;
 };
 
 /** Menu items of which one is chosen. */
-export function MenuRadioGroup({ label, onChange, ...props }: MenuRadioGroupProps) {
-  return <DropdownMenu.RadioGroup aria-label={label} onValueChange={onChange} {...props} />;
+export function MenuRadioGroup<Value extends string>({
+  label,
+  onChange,
+  ...props
+}: MenuRadioGroupProps<Value>) {
+  return (
+    <DropdownMenu.RadioGroup
+      aria-label={label}
+      // The items inside have no other values than the ones they are given.
+      onValueChange={(value) => onChange(value as Value)}
+      {...props}
+    />
+  );
 }
 
 export function MenuRadioItem({ value, children }: { value: string; children: React.ReactNode }) {

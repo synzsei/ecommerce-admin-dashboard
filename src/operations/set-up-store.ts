@@ -1,10 +1,9 @@
-import { randomUUID } from "node:crypto";
-import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
+import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import type { StaffMember } from "./staff-member";
 import { PASSWORD_LENGTH } from "./password";
-import { account, staffMember, store } from "@/server/db/schema";
+import { store } from "@/server/db/schema";
 
 const storeSetupInput = z.object({
   storeName: z.string().trim().min(1, "Enter the Store's name."),
@@ -36,35 +35,17 @@ export async function setUpStore(
   input: z.input<typeof storeSetupInput>,
 ): Promise<{ created: true; owner: StaffMember } | { created: false }> {
   const setup = storeSetupInput.parse(input);
-  const now = clock.now();
-  const owner: StaffMember = {
-    id: randomUUID(),
-    name: setup.owner.name,
-    email: setup.owner.email,
-    role: "owner",
-  };
-  const password = await hashPassword(setup.owner.password);
 
   return db.transaction(async (tx) => {
     // A simultaneous setup waits here until the other one commits, then finds the row taken.
     const createdStores = await tx
       .insert(store)
-      .values({ name: setup.storeName, createdAt: now })
+      .values({ name: setup.storeName, createdAt: clock.now() })
       .onConflictDoNothing()
       .returning({ id: store.id });
     if (createdStores.length === 0) return { created: false as const };
 
-    await tx.insert(staffMember).values({ ...owner, createdAt: now, updatedAt: now });
-    // How Better Auth stores an email and password sign-in.
-    await tx.insert(account).values({
-      id: randomUUID(),
-      userId: owner.id,
-      providerId: "credential",
-      accountId: owner.id,
-      password,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const owner = await addStaffMember({ db: tx, clock }, { ...setup.owner, role: "owner" });
     return { created: true as const, owner };
   });
 }

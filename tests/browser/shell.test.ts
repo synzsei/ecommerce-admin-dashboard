@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { luminance } from "../support/colors";
-import { arriveAsOwner, pagePaths, test } from "../support/visitor";
+import { arriveAs, arriveAsOwner, pagePaths, test } from "../support/visitor";
 
 test("tabs lead to who is signed in, and the rail back to the dashboard", async ({ page }) => {
   await arriveAsOwner(page);
@@ -46,9 +46,10 @@ async function chooseMode(page: Page, choice: string) {
 
 test("the mode follows the device until one is chosen, and the choice is kept", async ({
   page,
+  addStaff,
 }) => {
   await page.emulateMedia({ colorScheme: "dark" });
-  await arriveAsOwner(page);
+  await arriveAs(page, await addStaff());
   expect(await modeOf(page)).toBe("dark");
   await page.emulateMedia({ colorScheme: "light" });
   expect(await modeOf(page)).toBe("light");
@@ -72,9 +73,9 @@ test("the mode follows the device until one is chosen, and the choice is kept", 
   expect(await modeOf(page)).toBe("dark");
 });
 
-test("an unknown address keeps the chosen mode", async ({ page }) => {
+test("an unknown address keeps the chosen mode", async ({ page, addStaff }) => {
   await page.emulateMedia({ colorScheme: "light" });
-  await arriveAsOwner(page);
+  await arriveAs(page, await addStaff());
   await chooseMode(page, "Dark");
 
   await page.goto("/no-such-page");
@@ -83,8 +84,9 @@ test("an unknown address keeps the chosen mode", async ({ page }) => {
   expect(await modeOf(page)).toBe("dark");
 });
 
-test("the rail and its menus work by keyboard", async ({ page }) => {
-  await arriveAsOwner(page);
+test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
+  const person = await addStaff();
+  await arriveAs(page, person);
   const main = page.getByRole("navigation", { name: "Main" });
   const tabs = page.getByRole("navigation", { name: "Dashboard views" });
   const modeButton = page.getByRole("button", { name: "Light or dark" });
@@ -93,7 +95,7 @@ test("the rail and its menus work by keyboard", async ({ page }) => {
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
     modeButton,
-    page.getByRole("button", { name: "Ada Park" }),
+    page.getByRole("button", { name: person.name }),
     tabs.getByRole("link", { name: "Overview" }),
     tabs.getByRole("link", { name: "Your profile" }),
   ]) {
