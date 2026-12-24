@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   check,
   index,
@@ -13,9 +14,13 @@ import {
 } from "drizzle-orm/pg-core";
 import type { Activity } from "../../operations/activity";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
+import type { Currency } from "../../operations/money";
 import { roles } from "../../operations/roles";
 
 const moment = () => timestamp({ withTimezone: true });
+
+/** An amount of money in whole cents. An integer would end at 21 million. */
+const cents = () => bigint({ mode: "number" });
 
 export const themePreset = pgEnum("theme_preset", themePresets);
 export const cornerRadius = pgEnum("corner_radius", cornerRadii);
@@ -27,6 +32,21 @@ export const store = pgTable(
   {
     id: integer().primaryKey().default(1),
     name: text().notNull(),
+    /** The address of an image, as image storage gave it. */
+    logo: text(),
+    email: text(),
+    phone: text(),
+    address: text(),
+    currency: text().$type<Currency>().notNull().default("USD"),
+    /** Such as Europe/Berlin. */
+    timeZone: text().notNull().default("UTC"),
+    /** In thousandths of a percent, so 8250 is 8.25%. */
+    taxRate: integer().notNull().default(0),
+    shippingFee: cents().notNull().default(0),
+    /** For every Variant without a threshold of its own. */
+    lowStockThreshold: integer().notNull().default(5),
+    /** For each calendar month. */
+    salesTarget: cents().notNull().default(10_000_00),
     defaultThemePreset: themePreset().notNull().default(initialAppearance.preset),
     defaultCornerRadius: cornerRadius().notNull().default(initialAppearance.radius),
     createdAt: moment().notNull(),

@@ -107,7 +107,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto("/building-blocks");
         const stops = await page
           // A group of radio buttons is one stop.
-          .locator("a, button:enabled, select, input:not([type=radio]), input:checked")
+          .locator("a, button:enabled, select, textarea, input:not([type=radio]), input:checked")
           .count();
         for (let stop = 0; stop < stops; stop++) {
           await page.keyboard.press("Tab");

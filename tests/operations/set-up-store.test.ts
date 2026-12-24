@@ -18,7 +18,7 @@ test("setting up creates the Store and its first Owner, who can see the Store", 
     email: "ada@fernway.test",
     role: "owner",
   });
-  expect(await getStore(dependencies, result.owner)).toEqual({ name: "Fernway" });
+  expect(await getStore(dependencies, result.owner)).toMatchObject({ name: "Fernway" });
 });
 
 test("setting up again changes nothing", async ({ dependencies }) => {
@@ -28,7 +28,7 @@ test("setting up again changes nothing", async ({ dependencies }) => {
   expect(await setUpStore(dependencies, { storeName: "Not Fernway", owner: latecomer })).toEqual({
     created: false,
   });
-  expect(await getStore(dependencies, first.owner)).toEqual({ name: "Fernway" });
+  expect(await getStore(dependencies, first.owner)).toMatchObject({ name: "Fernway" });
 });
 
 test("setting up twice at the same moment creates one Store", async ({ dependencies }) => {
