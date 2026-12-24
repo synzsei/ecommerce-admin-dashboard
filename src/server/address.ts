@@ -5,7 +5,7 @@ const isPreview = VERCEL_ENV === "preview";
 
 /**
  * Where the app is reached. A preview's address is only known once Vercel has made it. It comes
- * before BETTER_AUTH_URL, so that a preview's emails can never link to the live site.
+ * before BETTER_AUTH_URL, so that a preview's emails do not link to the live site.
  */
 export function getAddress() {
   return isPreview && VERCEL_BRANCH_URL
@@ -14,4 +14,4 @@ export function getAddress() {
 }
 
 /** A preview also has an address for the one deployment, besides that of its branch. */
-export const otherAddresses = isPreview && VERCEL_URL ? [`https://${VERCEL_URL}`] : [];
+export const deploymentAddresses = isPreview && VERCEL_URL ? [`https://${VERCEL_URL}`] : [];

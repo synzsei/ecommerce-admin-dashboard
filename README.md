@@ -64,10 +64,13 @@ itself provides `VERCEL_ENV`, `VERCEL_BRANCH_URL` and `VERCEL_URL`, which give a
 ## Put it online
 
 The live site runs on [Vercel](https://vercel.com), with its database in a [Neon](https://neon.com)
-project of its own. Every push to `main` goes live, and every push to another branch gets a preview.
+project of its own: Postgres 18 in Singapore, next to where `vercel.json` runs the app. Every push to `main` goes live, and every push to another branch gets a preview.
 Both are built with the command in `vercel.json`, which applies the migrations first; if one fails,
 nothing is released. The previous version keeps running on the migrated database until the new one is
 ready, so a migration must not break it: remove a column only after a release that no longer uses it.
+
+A migration older than the last one applied is skipped without an error. So if another branch's
+migration went live first, delete yours and run `pnpm db:generate` again before merging.
 
 | Setting              | Production                                 | Preview                                      |
 | -------------------- | ------------------------------------------ | -------------------------------------------- |
@@ -93,6 +96,9 @@ when the command waits; it is not shown, and is forgotten afterwards.
 ```bash
 (read -rs DATABASE_URL && export DATABASE_URL && pnpm store:setup)
 ```
+
+To check that email works, invite someone from the live site's Staff page, at an address that no Staff
+Member has yet.
 
 Scheduled jobs may run at most once a day on Vercel's Hobby plan. There are none yet.
 
