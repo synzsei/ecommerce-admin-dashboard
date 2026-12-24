@@ -1,5 +1,5 @@
 import { expect, test as base, type Page } from "@playwright/test";
-import { owner, secondSetup } from "../support/people";
+import { owner, latecomer } from "../support/people";
 
 let visitors = 0;
 
@@ -50,10 +50,11 @@ for (const path of ["/", "/no-such-page"]) {
   });
 }
 
-test("a made-up session cookie is sent to sign-in too", async ({ page, context, baseURL }) => {
-  await context.addCookies([
-    { name: "better-auth.session_token", value: "made-up.signature", url: baseURL },
-  ]);
+test("a tampered session is sent to sign-in too", async ({ page, context }) => {
+  await signIn(page, owner);
+  await expect(page).toHaveURL("/");
+  const cookies = await context.cookies();
+  await context.addCookies(cookies.map((cookie) => ({ ...cookie, value: "made-up.signature" })));
 
   await page.goto("/");
 
@@ -70,14 +71,29 @@ test("nobody can sign up", async ({ page, request, baseURL }) => {
     data: stranger,
     headers: { origin: baseURL! },
   });
-  expect(response.status()).toBe(400);
+  expect(response.ok()).toBe(false);
 
   await signIn(page, stranger);
   await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
 });
 
 test("running the setup script again does not add a second Owner", async ({ page }) => {
-  await signIn(page, secondSetup);
+  await signIn(page, latecomer);
 
   await expect(page.getByText("The email or password is incorrect.")).toBeVisible();
+});
+
+test("the auth endpoints offer nothing that bypasses store operations", async ({
+  page,
+  baseURL,
+}) => {
+  await signIn(page, owner);
+  await expect(page).toHaveURL("/");
+
+  const response = await page.request.post("/api/auth/update-user", {
+    data: { image: "https://images.test/changed" },
+    headers: { origin: baseURL! },
+  });
+
+  expect(response.status()).toBe(404);
 });

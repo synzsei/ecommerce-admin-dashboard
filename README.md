@@ -79,10 +79,13 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
-  business rules live here.
+  business rules live here. Only setting up the Store has no acting Staff Member.
 - `src/app`: pages and components. They find out who is acting and call operations.
 - `src/server`: the database, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
   and the real dependencies that operations run with.
+- `src/app/api/auth`: the one HTTP endpoint. Signing in and out goes through Better Auth here, rather
+  than through Server Actions, so that its limit on repeated attempts applies. Anything else Better
+  Auth could serve is refused.
 - `tests/operations`: nearly all tests. Each gets an empty database, and stand-ins for email, image
   storage and the clock.
 - `tests/browser`: only what operation tests cannot see.

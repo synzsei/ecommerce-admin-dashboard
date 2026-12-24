@@ -4,7 +4,7 @@
  */
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { owner, secondSetup } from "./people";
+import { owner, latecomer } from "./people";
 import { assertPostgresVersion, createDatabase } from "./postgres";
 
 await assertPostgresVersion();
@@ -32,7 +32,7 @@ async function setUpStore(storeName: string, person: typeof owner) {
 
 try {
   await setUpStore("Fernway", owner);
-  await setUpStore("Not Fernway", secondSetup);
+  await setUpStore("Not Fernway", latecomer);
 
   const server = run("node_modules/.bin/next", ["start"]);
   for (const signal of ["SIGTERM", "SIGINT"] as const) {

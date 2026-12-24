@@ -6,7 +6,7 @@ import type { StaffMember } from "./staff-member";
 import { PASSWORD_LENGTH } from "./password";
 import { account, staffMember, store } from "@/server/db/schema";
 
-export const storeSetupInput = z.object({
+const storeSetupInput = z.object({
   storeName: z.string().trim().min(1, "Enter the Store's name."),
   owner: z.object({
     name: z.string().trim().min(1, "Enter the Owner's name."),
@@ -18,9 +18,17 @@ export const storeSetupInput = z.object({
   }),
 });
 
+/*
+ * These are the only operations without an acting Staff Member, because there is none yet.
+ * Only the setup script may call them.
+ */
+
+export async function isStoreSetUp({ db }: Dependencies) {
+  return (await db.$count(store)) > 0;
+}
+
 /**
- * Creates the Store and its first Owner. It is the only operation without an acting
- * Staff Member, because there is none yet, so it must be reachable only from the setup script.
+ * Creates the Store and its first Owner.
  * Once the Store exists it does nothing.
  */
 export async function setUpStore(

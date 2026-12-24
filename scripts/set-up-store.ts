@@ -1,6 +1,7 @@
 import { cancel, group, intro, outro, password, text } from "@clack/prompts";
 import { z } from "zod";
-import { setUpStore } from "@/operations/set-up-store";
+import type { Dependencies } from "@/operations/dependencies";
+import { isStoreSetUp, setUpStore } from "@/operations/set-up-store";
 import { applyMigrations } from "@/server/db/database";
 import { getDependencies } from "@/server/dependencies";
 
@@ -23,17 +24,21 @@ async function readAnswers() {
   );
 }
 
+async function run(dependencies: Dependencies) {
+  const alreadySetUp = "The Store was already set up, so nothing was changed.";
+  await applyMigrations(dependencies.db);
+  if (await isStoreSetUp(dependencies)) return alreadySetUp;
+
+  const { storeName, ...owner } = await readAnswers();
+  const result = await setUpStore(dependencies, { storeName, owner });
+  if (!result.created) return alreadySetUp;
+  return `Done. ${result.owner.name} can now sign in with ${result.owner.email}.`;
+}
+
 const dependencies = getDependencies();
 try {
   intro("Set up the Store");
-  await applyMigrations(dependencies.db);
-  const { storeName, ...owner } = await readAnswers();
-  const result = await setUpStore(dependencies, { storeName, owner });
-  outro(
-    result.created
-      ? `Done. ${result.owner.name} can now sign in with ${result.owner.email}.`
-      : "The Store was already set up, so nothing was changed.",
-  );
+  outro(await run(dependencies));
 } catch (error) {
   if (!(error instanceof z.ZodError)) throw error;
   cancel(`Nothing was set up.\n${z.prettifyError(error)}`);

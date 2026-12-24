@@ -1,13 +1,11 @@
 import { expect } from "vitest";
 import { ZodError } from "zod";
 import { getStore } from "@/operations/get-store";
-import { setUpStore } from "@/operations/set-up-store";
+import { isStoreSetUp, setUpStore } from "@/operations/set-up-store";
 import { test } from "../support/operations";
+import { latecomer, owner } from "../support/people";
 
-const fernway = {
-  storeName: "Fernway",
-  owner: { name: "Ada Park", email: "ada@fernway.test", password: "correct horse battery" },
-};
+const fernway = { storeName: "Fernway", owner };
 
 test("setting up creates the Store and its first Owner, who can see the Store", async ({
   dependencies,
@@ -23,23 +21,20 @@ test("setting up creates the Store and its first Owner, who can see the Store", 
   expect(await getStore(dependencies, result.owner)).toEqual({ name: "Fernway" });
 });
 
-const intruder = {
-  storeName: "Not Fernway",
-  owner: { name: "Bo Reyes", email: "bo@fernway.test", password: "another long password" },
-};
-
 test("setting up again changes nothing", async ({ dependencies }) => {
   const first = await setUpStore(dependencies, fernway);
   if (!first.created) throw new Error("Expected the Store to be created");
 
-  expect(await setUpStore(dependencies, intruder)).toEqual({ created: false });
+  expect(await setUpStore(dependencies, { storeName: "Not Fernway", owner: latecomer })).toEqual({
+    created: false,
+  });
   expect(await getStore(dependencies, first.owner)).toEqual({ name: "Fernway" });
 });
 
 test("setting up twice at the same moment creates one Store", async ({ dependencies }) => {
   const results = await Promise.all([
     setUpStore(dependencies, fernway),
-    setUpStore(dependencies, intruder),
+    setUpStore(dependencies, { storeName: "Not Fernway", owner: latecomer }),
   ]);
 
   expect(results.map((result) => result.created).sort()).toEqual([false, true]);
@@ -76,4 +71,12 @@ test.for([
   await expect(setUpStore(dependencies, input)).rejects.toThrow(ZodError);
 
   expect(await setUpStore(dependencies, fernway)).toMatchObject({ created: true });
+});
+
+test("it can be known beforehand whether the Store is set up", async ({ dependencies }) => {
+  expect(await isStoreSetUp(dependencies)).toBe(false);
+
+  await setUpStore(dependencies, fernway);
+
+  expect(await isStoreSetUp(dependencies)).toBe(true);
 });
