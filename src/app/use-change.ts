@@ -19,5 +19,8 @@ export function useChange() {
     });
   }
 
-  return { isPending, result, change };
+  /** For saying something that another part of the page has done. */
+  const tell = (text: string) => setResult({ text, isProblem: false });
+
+  return { isPending, result, change, tell };
 }

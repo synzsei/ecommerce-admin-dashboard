@@ -150,6 +150,29 @@ export const passwordReset = pgTable(
   (table) => [index().on(table.staffMemberId)],
 );
 
+export const category = pgTable(
+  "category",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+  },
+  // Also holds for two people adding the same name at the same moment.
+  (table) => [uniqueIndex("category_name_unique").on(sql`lower(${table.name})`)],
+);
+
+/** Only what Categories need to know of a Product. Nothing adds one yet. */
+export const product = pgTable(
+  "product",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    categoryId: text()
+      .notNull()
+      .references(() => category.id),
+  },
+  (table) => [index().on(table.categoryId)],
+);
+
 /**
  * The Activity Log. A trigger, which only its migration shows, makes the database refuse to change
  * or delete a row.

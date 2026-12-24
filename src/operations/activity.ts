@@ -24,7 +24,10 @@ export type Activity =
   | { kind: "invitation-resent"; email: string }
   | { kind: "invitation-revoked"; email: string }
   | { kind: "invitation-accepted"; role: Role }
-  | ({ kind: "default-appearance-changed" } & DefaultAppearance);
+  | ({ kind: "default-appearance-changed" } & DefaultAppearance)
+  | { kind: "category-created"; name: string }
+  | { kind: "category-renamed"; from: string; to: string }
+  | { kind: "category-deleted"; name: string };
 
 /** What happened, in words. The person is the Staff Member it happened to, if there is one. */
 function describe(what: Activity, person: string | null) {
@@ -45,6 +48,12 @@ function describe(what: Activity, person: string | null) {
       return `Accepted an Invitation and joined as ${roleNames[what.role]}`;
     case "default-appearance-changed":
       return `Changed the look for new staff to ${presetNames[what.preset]} with ${radiusNames[what.radius]} corners`;
+    case "category-created":
+      return `Created the Category ${what.name}`;
+    case "category-renamed":
+      return `Renamed the Category ${what.from} to ${what.to}`;
+    case "category-deleted":
+      return `Deleted the Category ${what.name}`;
   }
 }
 

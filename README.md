@@ -152,11 +152,18 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/permissions.ts`: what each Role may do, for the whole product. Operations ask for a
   permission, never for a Role, and the Roles page is drawn from the same list. Some permissions are
   for features still to come; use those when building them.
+- `src/operations/list-view.ts`: what every list has in common. An operation that lists something takes
+  its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
+  `listViewShape`, as `categories.ts` does.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly.
   A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
   into words for the form.
+- `src/app/list-view.ts` and `src/components/data-table.tsx`: the table of every list. `readListView`
+  reads the view from the page's link and writes the links to other views; `DataTable` draws the rest,
+  including the cards on phones and the loading, empty and nothing-found states. For changes to a row,
+  put a `ChangeArea` around the table, which says how they went even when the row is gone.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

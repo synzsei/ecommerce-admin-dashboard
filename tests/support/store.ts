@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import type { Dependencies } from "@/operations/dependencies";
 import { acceptInvitation, inviteStaffMember } from "@/operations/invitations";
 import type { Role } from "@/operations/roles";
 import { setUpStore } from "@/operations/set-up-store";
 import type { StaffMember } from "@/operations/staff-member";
+import { product } from "@/server/db/schema";
 import { owner } from "./people";
 import type { createInbox } from "./stand-ins";
 
@@ -32,4 +34,12 @@ export async function join(dependencies: DependenciesWithInbox, inviter: StaffMe
     name: "Cleo Hart",
     password: "a long password",
   });
+}
+
+/** Goes past operations, because none of them adds a Product yet. */
+export async function addProduct(
+  { db }: Pick<Dependencies, "db">,
+  values: { name: string; categoryId: string },
+) {
+  await db.insert(product).values({ id: randomUUID(), ...values });
 }
