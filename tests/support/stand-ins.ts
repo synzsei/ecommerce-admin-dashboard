@@ -1,0 +1,36 @@
+import type { Clock, EmailSender, ImageStorage } from "@/operations/dependencies";
+
+export function createClock(start = new Date("2026-03-10T09:00:00Z")) {
+  let current = start;
+  return {
+    now: () => current,
+    set(moment: Date) {
+      current = moment;
+    },
+  } satisfies Clock & Record<string, unknown>;
+}
+
+export function createInbox() {
+  const messages: Parameters<EmailSender["send"]>[0][] = [];
+  return {
+    messages,
+    async send(email) {
+      messages.push(email);
+    },
+  } satisfies EmailSender & Record<string, unknown>;
+}
+
+export function createImageStorage() {
+  const images = new Map<string, Parameters<ImageStorage["save"]>[0]>();
+  return {
+    images,
+    async save(image) {
+      const url = `https://images.test/${images.size + 1}`;
+      images.set(url, image);
+      return { url };
+    },
+    async remove(url) {
+      images.delete(url);
+    },
+  } satisfies ImageStorage & Record<string, unknown>;
+}

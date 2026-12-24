@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+drizzle/
+.next/
+next-env.d.ts
+playwright-report/
+test-results/
+
+# Prose written before the formatter was added
+CLAUDE.md
+GLOSSARY.md
+docs/
