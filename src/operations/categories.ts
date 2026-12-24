@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { and, count, DrizzleQueryError, eq, isNotNull, isNull, sql } from "drizzle-orm";
-import { DatabaseError } from "pg";
+import { and, count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordActivity, type Activity } from "./activity";
+import { explainConstraint } from "./broken-constraint";
 import type { Dependencies } from "./dependencies";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
 import { requirePermission } from "./permissions";
@@ -66,12 +66,13 @@ export async function listCategories(
 
 export type ListedCategory = Awaited<ReturnType<typeof listCategories>>["rows"][number];
 
-/** Postgres checks names itself, so this also holds for two people at the same moment. */
-function describeProblem(error: unknown) {
-  const cause = error instanceof DrizzleQueryError ? error.cause : undefined;
-  return cause instanceof DatabaseError && cause.constraint === "category_name_unique"
-    ? new RefusedError("There is already a Category with this name.")
-    : error;
+/** Every Category by name, for choosing one. */
+export async function listCategoryChoices({ db }: Dependencies, actor: StaffMember) {
+  requirePermission(actor, "products:view");
+  return db
+    .select()
+    .from(category)
+    .orderBy(sql`lower(${category.name})`);
 }
 
 /** Makes a change to the Categories, and records what the work says it did, if anything. */
@@ -87,7 +88,9 @@ async function changeCategories(
       if (what) await recordActivity({ db: tx, clock }, actor, what);
     });
   } catch (error) {
-    throw describeProblem(error);
+    throw explainConstraint(error, {
+      category_name_unique: "There is already a Category with this name.",
+    });
   }
 }
 

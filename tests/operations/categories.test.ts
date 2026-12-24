@@ -4,6 +4,7 @@ import {
   createCategory,
   deleteCategory,
   listCategories,
+  listCategoryChoices,
   renameCategory,
 } from "@/operations/categories";
 import type { Dependencies } from "@/operations/dependencies";
@@ -112,13 +113,13 @@ test("a Category that still has Products cannot be deleted", async ({ dependenci
   const ada = await setUpFernway(dependencies);
   await createCategory(dependencies, ada, "Rugs");
   const id = await idOf(dependencies, ada, "Rugs");
-  await addProduct(dependencies, { name: "Jute rug", categoryId: id });
-  const log = await listActivity(dependencies, ada);
+  await addProduct(dependencies, ada, { name: "Jute rug", categoryId: id });
 
   await expect(deleteCategory(dependencies, ada, id)).rejects.toThrow(RefusedError);
   await expect(deleteCategory(dependencies, ada, id)).rejects.toThrow("Rugs still has 1 Product.");
 
-  await addProduct(dependencies, { name: "Wool rug", categoryId: id });
+  await addProduct(dependencies, ada, { name: "Wool rug", categoryId: id });
+  const log = await listActivity(dependencies, ada);
   await expect(deleteCategory(dependencies, ada, id)).rejects.toThrow("Rugs still has 2 Products.");
   expect((await listCategories(dependencies, ada)).rows).toMatchObject([
     { name: "Rugs", products: 2 },
@@ -137,7 +138,7 @@ test("a Category that gets a Product just as it is deleted keeps it or is gone",
     await createCategory(dependencies, ada, name);
     const id = await idOf(dependencies, ada, name);
     const [adding, deleting] = await Promise.allSettled([
-      addProduct(dependencies, { name: "Jute rug", categoryId: id }),
+      addProduct(dependencies, ada, { name: "Jute rug", categoryId: id }),
       deleteCategory(dependencies, ada, id),
     ]);
 
@@ -185,7 +186,7 @@ async function fillCategories(
     await createCategory(dependencies, actor, name);
     const categoryId = await idOf(dependencies, actor, name);
     for (let number = 1; number <= products; number++) {
-      await addProduct(dependencies, { name: `${name} ${number}`, categoryId });
+      await addProduct(dependencies, actor, { name: `${name} ${number}`, categoryId });
     }
   }
 }
@@ -269,4 +270,21 @@ test("Categories are listed 25 at a time", async ({ dependencies }) => {
     total: 7,
     pageCount: 1,
   });
+});
+
+test("every Category can be chosen from, by name", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+  const support = await join(dependencies, ada, "support");
+  // More than fit on a page of the list.
+  const names = Array.from({ length: 26 }, (_, index) => `Rugs ${index + 10}`);
+  await fillCategories(dependencies, ada, {
+    ...Object.fromEntries(names.map((name) => [name, 0])),
+    bedding: 0,
+    Zinc: 0,
+  });
+
+  const choices = await listCategoryChoices(dependencies, support);
+
+  expect(choices.map(({ name }) => name)).toEqual(["bedding", ...names, "Zinc"]);
+  expect(choices[0]!.id).toBe(await idOf(dependencies, ada, "bedding"));
 });

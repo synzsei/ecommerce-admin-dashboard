@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { createCategory, listCategoryChoices } from "@/operations/categories";
 import type { Dependencies } from "@/operations/dependencies";
 import { acceptInvitation, inviteStaffMember } from "@/operations/invitations";
+import { createProduct } from "@/operations/products";
 import type { Role } from "@/operations/roles";
 import { setUpStore } from "@/operations/set-up-store";
 import type { StaffMember } from "@/operations/staff-member";
-import { product } from "@/server/db/schema";
+import { orderLine, variant } from "@/server/db/schema";
 import { owner } from "./people";
 import type { createInbox } from "./stand-ins";
 
@@ -36,10 +39,25 @@ export async function join(dependencies: DependenciesWithInbox, inviter: StaffMe
   });
 }
 
-/** Goes past operations, because none of them adds a Product yet. */
+/** Creates a Category and returns its id. */
+export async function addCategory(dependencies: Dependencies, actor: StaffMember, name: string) {
+  await createCategory(dependencies, actor, name);
+  const choices = await listCategoryChoices(dependencies, actor);
+  return choices.find((category) => category.name === name)!.id;
+}
+
+/** Adds a Product that these tests need no more about, with a SKU of its own. Returns its id. */
 export async function addProduct(
-  { db }: Pick<Dependencies, "db">,
+  dependencies: Dependencies,
+  actor: StaffMember,
   values: { name: string; categoryId: string },
 ) {
-  await db.insert(product).values({ id: randomUUID(), ...values });
+  const rest = { description: "", sku: randomUUID(), price: "10", compareAtPrice: "" };
+  return createProduct(dependencies, actor, { ...rest, ...values });
+}
+
+/** Goes past operations, because none of them creates an Order yet. */
+export async function orderProduct({ db }: Pick<Dependencies, "db">, productId: string) {
+  const [ordered] = await db.select().from(variant).where(eq(variant.productId, productId));
+  await db.insert(orderLine).values({ id: randomUUID(), variantId: ordered!.id });
 }

@@ -12,6 +12,7 @@ import { initialAppearance, type Appearance } from "@/operations/appearance";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
 import { requestPasswordReset } from "@/operations/password-reset";
+import { createProduct } from "@/operations/products";
 import type { Role } from "@/operations/roles";
 import type { StaffMember } from "@/operations/staff-member";
 import { startTwoFactorSetup, turnOnTwoFactor } from "@/operations/two-factor";
@@ -20,7 +21,7 @@ import { readCode } from "./authenticator";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
 import { createClock, createStandIns } from "./stand-ins";
-import { readToken } from "./store";
+import { addCategory, readToken } from "./store";
 
 type NewStaffMember = {
   role?: Role;
@@ -63,6 +64,7 @@ export const test = base.extend<
     askForReset: (person: Person) => Promise<string>;
     turnOnTwoFactor: (person: Person) => Promise<string>;
     addCategories: (count: number) => Promise<string>;
+    addProducts: (count: number) => Promise<string>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -151,6 +153,31 @@ export const test = base.extend<
     });
   },
 
+  /**
+   * Adds Products called "<word> 01" and so on, with SKUs such as "<word>-01", for $10.00 each.
+   * Returns the word, as addCategories does. They are in the Category "<word>".
+   */
+  addProducts: async ({ db }, provide) => {
+    await provide(async (count) => {
+      const dependencies = withStandIns(db);
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      const word = `Test-${randomUUID().slice(0, 8)}`;
+      const categoryId = await addCategory(dependencies, creator, word);
+      for (let index = 1; index <= count; index++) {
+        const number = String(index).padStart(2, "0");
+        await createProduct(dependencies, creator, {
+          name: `${word} ${number}`,
+          description: "",
+          categoryId,
+          sku: `${word}-${number}`,
+          price: "10",
+          compareAtPrice: "",
+        });
+      }
+      return word;
+    });
+  },
+
   /** Emails this person a link to reset their password. Returns the page that it leads to. */
   askForReset: async ({ db }, provide) => {
     await provide(async ({ email }) => {
@@ -185,6 +212,8 @@ export const pagePaths = [
   "/profile",
   "/appearance",
   "/roles",
+  "/products",
+  "/products/new",
   "/categories",
   "/staff",
   "/activity",

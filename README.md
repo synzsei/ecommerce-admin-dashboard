@@ -164,17 +164,23 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/list-view.ts`: what the lists in tables have in common. An operation behind one takes
   its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
   `listViewShape`, as `categories.ts` does.
+- `src/operations/products.ts`: Products, whose SKU and price are kept on a Variant. Every Product has
+  exactly one for now, which pages never mention. The `order_line` table exists only so that a Product
+  that has been ordered cannot be deleted; nothing fills it yet.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
-  hides it from everyone else, and shows them `NotAllowed` if they open it directly.
+  hides it from everyone else, and shows them `NotAllowed` if they open it directly. On phones, pages
+  that do not fit into the bar are in its menu.
   A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
   into words for the form, or through `makeChange`, which also finds out who is acting and refreshes
-  the page.
+  the page. A form that changes several fields of something is an `EditForm`, which sends only what was
+  edited.
 - `src/app/list-view.ts` and `src/components/data-table.tsx`: the table for lists that grow,
   unlike those on the Staff page. The Activity Log came before it, and has its own filters and pages. `readListView`
   reads the view from the page's link and writes the links to other views; `DataTable` draws the rest,
   including the cards on phones and the loading, empty and nothing-found states. For changes to a row,
-  put a `ChangeArea` around the table, which says how they went even when the row is gone.
+  put a `ChangeArea` around the table, which says how they went even when the row is gone. What can be
+  done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.
