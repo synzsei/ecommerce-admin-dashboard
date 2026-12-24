@@ -78,7 +78,7 @@ export default async function ActivityPage({
           action="/activity"
           className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]"
         >
-          <SelectField label="Staff Member" name="by" defaultValue={staffMemberId}>
+          <SelectField label="Changed by" name="by" defaultValue={staffMemberId}>
             <option value="">Everyone</option>
             {people.map(({ id, name, email }) => (
               <option key={id} value={id}>

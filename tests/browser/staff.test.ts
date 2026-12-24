@@ -41,7 +41,7 @@ test("a Deactivated Staff Member is signed out everywhere until reactivated, and
   await arriveAs(device!, leaver);
 
   await inRail(page, "Activity Log").click();
-  await page.getByLabel("Staff Member").selectOption({ label: `Cleo Hart (${admin.email})` });
+  await page.getByLabel("Changed by").selectOption({ label: `Cleo Hart (${admin.email})` });
   await page.getByRole("button", { name: "Show" }).click();
   const entries = page.getByRole("main").getByRole("listitem");
   await expect(entries).toHaveCount(2);

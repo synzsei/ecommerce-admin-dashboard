@@ -4,6 +4,7 @@ import { z } from "zod";
 import { presetNames, radiusNames, type DefaultAppearance } from "./appearance";
 import type { Dependencies } from "./dependencies";
 import { requirePermission } from "./permissions";
+import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
 import { STORE_TIME_ZONE } from "./time-zone";
@@ -12,8 +13,8 @@ import { activity, staffMember } from "@/server/db/schema";
 
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
- * used must keep its shape. Refer to a person by id, never by name: names change, and an Anonymized
- * Customer's has to disappear from here too.
+ * used must keep its shape. Refer to a Staff Member or Customer by id, never by name: names change,
+ * and an Anonymized Customer's has to disappear from here too.
  */
 export type Activity =
   | { kind: "role-changed"; staffMemberId: string; from: Role; to: Role }
@@ -50,12 +51,24 @@ function describe(what: Activity, person: string | null) {
 /**
  * Adds an entry to the Activity Log. Every operation by which a Staff Member changes the Store calls
  * this, in the transaction that makes the change, so that both are saved or neither is.
+ * It refuses, and so undoes the change, if the Staff Member was deactivated or given another Role
+ * since their request began. A change to a Staff Member therefore comes after it: they may be
+ * changing themselves.
  */
 export async function recordActivity(
   { db, clock }: Pick<Dependencies, "clock"> & { db: Transaction },
-  actor: Pick<StaffMember, "id">,
+  actor: Pick<StaffMember, "id" | "role">,
   what: Activity,
 ) {
+  // The lock makes this wait for anyone who is just changing them, and them for this.
+  const [current] = await db
+    .select({ role: staffMember.role, deactivatedAt: staffMember.deactivatedAt })
+    .from(staffMember)
+    .where(eq(staffMember.id, actor.id))
+    .for("share");
+  if (current?.role !== actor.role || current.deactivatedAt) {
+    throw new RefusedError("Your access has just changed, so this was not done.");
+  }
   await db.insert(activity).values({ at: clock.now(), staffMemberId: actor.id, what });
 }
 

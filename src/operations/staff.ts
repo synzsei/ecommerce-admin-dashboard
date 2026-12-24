@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { z } from "zod";
-import { recordActivity } from "./activity";
+import { recordActivity, type Activity } from "./activity";
 import type { Dependencies } from "./dependencies";
 import { isAllowed, permissionToManage, requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
@@ -32,17 +32,22 @@ export async function listStaff({ db }: Dependencies, actor: StaffMember) {
   }));
 }
 
+export type ListedStaffMember = Awaited<ReturnType<typeof listStaff>>[number];
+
 type StoredStaffMember = typeof staffMember.$inferSelect;
 
+type StaffChange = { values: Partial<StoredStaffMember>; what: Activity };
+
 /**
- * Makes a change to a Staff Member whom the acting one may manage. Such changes happen one at a
- * time, so that two of them cannot each leave the last Owner to the other.
+ * Makes a change to a Staff Member whom the acting one may manage, unless there is nothing to
+ * change. Such changes happen one at a time, so that two of them cannot each leave the last Owner to
+ * the other.
  */
 async function changeStaffMember(
-  { db }: Dependencies,
+  { db, clock }: Dependencies,
   actor: StaffMember,
   id: string,
-  change: (tx: Transaction, person: StoredStaffMember) => Promise<void>,
+  decide: (person: StoredStaffMember, tx: Transaction) => Promise<StaffChange | undefined>,
 ) {
   requirePermission(actor, "staff:manage");
   await db.transaction(async (tx) => {
@@ -51,7 +56,13 @@ async function changeStaffMember(
     const [person] = await tx.select().from(staffMember).where(eq(staffMember.id, id));
     if (!person) throw new RefusedError("This Staff Member does not exist.");
     requirePermission(actor, permissionToManage(person.role));
-    await change(tx, person);
+    const change = await decide(person, tx);
+    if (!change) return;
+    await recordActivity({ db: tx, clock }, actor, change.what);
+    await tx
+      .update(staffMember)
+      .set({ ...change.values, updatedAt: clock.now() })
+      .where(eq(staffMember.id, id));
   });
 }
 
@@ -82,48 +93,40 @@ export async function changeRole(
 ) {
   const role = z.enum(roles).parse(input);
   requirePermission(actor, permissionToManage(role));
-  const { clock } = dependencies;
 
-  await changeStaffMember(dependencies, actor, id, async (tx, person) => {
+  await changeStaffMember(dependencies, actor, id, async (person, tx) => {
     if (person.role === role) return;
     await requireAnotherOwner(tx, person);
-    await tx
-      .update(staffMember)
-      .set({ role, updatedAt: clock.now() })
-      .where(eq(staffMember.id, id));
-    const what = { kind: "role-changed", staffMemberId: id, from: person.role, to: role } as const;
-    await recordActivity({ db: tx, clock }, actor, what);
+    return {
+      values: { role },
+      what: { kind: "role-changed", staffMemberId: id, from: person.role, to: role },
+    };
   });
 }
 
+const endSessions = (tx: Transaction, id: string) =>
+  tx.delete(session).where(eq(session.userId, id));
+
 /** Ends a Staff Member's access at once, wherever they are signed in. */
 export async function deactivate(dependencies: Dependencies, actor: StaffMember, id: string) {
-  const { clock } = dependencies;
-
-  await changeStaffMember(dependencies, actor, id, async (tx, person) => {
+  await changeStaffMember(dependencies, actor, id, async (person, tx) => {
     if (person.deactivatedAt) return;
     await requireAnotherOwner(tx, person);
-    const now = clock.now();
-    await tx
-      .update(staffMember)
-      .set({ deactivatedAt: now, updatedAt: now })
-      .where(eq(staffMember.id, id));
-    await tx.delete(session).where(eq(session.userId, id));
-    await recordActivity({ db: tx, clock }, actor, { kind: "deactivated", staffMemberId: id });
+    await endSessions(tx, id);
+    return {
+      values: { deactivatedAt: dependencies.clock.now() },
+      what: { kind: "deactivated", staffMemberId: id },
+    };
   });
 }
 
 /** Lets a Deactivated Staff Member sign in again, with the Role and password they had. */
 export async function reactivate(dependencies: Dependencies, actor: StaffMember, id: string) {
-  const { clock } = dependencies;
-
-  await changeStaffMember(dependencies, actor, id, async (tx, person) => {
+  await changeStaffMember(dependencies, actor, id, async (person, tx) => {
     if (!person.deactivatedAt) return;
-    await tx
-      .update(staffMember)
-      .set({ deactivatedAt: null, updatedAt: clock.now() })
-      .where(eq(staffMember.id, id));
-    await recordActivity({ db: tx, clock }, actor, { kind: "reactivated", staffMemberId: id });
+    // One may have begun just as they were deactivated. It must not come back to life.
+    await endSessions(tx, id);
+    return { values: { deactivatedAt: null }, what: { kind: "reactivated", staffMemberId: id } };
   });
 }
 

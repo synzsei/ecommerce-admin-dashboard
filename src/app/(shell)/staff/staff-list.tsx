@@ -14,21 +14,12 @@ import {
 } from "@/components/menu";
 import { StatusDot } from "@/components/status-dot";
 import { roleNames, type Role } from "@/operations/roles";
-import { endAccess, giveRole, restoreAccess } from "./actions";
+import type { ListedStaffMember } from "@/operations/staff";
+import { deactivateStaffMember, changeStaffRole, reactivateStaffMember } from "./actions";
 import { useChange } from "./use-change";
 
-export type StaffRow = {
-  id: string;
-  name: string;
-  email: string;
-  role: Role;
-  isDeactivated: boolean;
-  /** Whether the acting Staff Member may manage them. */
-  canChange: boolean;
-};
-
 type StaffListProps = {
-  staff: StaffRow[];
+  staff: ListedStaffMember[];
   /** The Roles that the acting Staff Member may give. */
   roles: Role[];
 };
@@ -73,7 +64,7 @@ export function StaffList({ staff, roles }: StaffListProps) {
                       value={role}
                       onChange={(chosen) =>
                         change(
-                          () => giveRole(id, chosen),
+                          () => changeStaffRole(id, chosen),
                           `${name} now has the Role ${roleNames[chosen]}.`,
                         )
                       }
@@ -88,9 +79,9 @@ export function StaffList({ staff, roles }: StaffListProps) {
                     <MenuItem
                       onSelect={() =>
                         isDeactivated
-                          ? change(() => restoreAccess(id), `${name} can sign in again.`)
+                          ? change(() => reactivateStaffMember(id), `${name} can sign in again.`)
                           : change(
-                              () => endAccess(id),
+                              () => deactivateStaffMember(id),
                               `${name} was signed out and can no longer sign in.`,
                             )
                       }

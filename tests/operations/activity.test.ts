@@ -11,6 +11,7 @@ import {
   revokeInvitation,
 } from "@/operations/invitations";
 import { NotAllowedError } from "@/operations/permissions";
+import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
 import { changeRole, deactivate, listStaff, reactivate } from "@/operations/staff";
 import { activity } from "@/server/db/schema";
@@ -96,6 +97,47 @@ test("a change that cannot be recorded is not made", async ({ dependencies }) =>
   }
 
   expect(await readAll()).toEqual(before);
+});
+
+test("whoever loses their access or Role while making a change does not get to finish it", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  // As their request found them, before Ada's change.
+  const bo = await join(dependencies, ada, "owner");
+  const cleo = await join(dependencies, ada, "support");
+  await inviteStaffMember(dependencies, ada, { email: "dee@fernway.test", role: "support" });
+  const [{ id: invitationId } = { id: "" }] = await listInvitations(dependencies, ada);
+  const readAll = async () => ({
+    staff: await listStaff(dependencies, ada),
+    invitations: await listInvitations(dependencies, ada),
+    look: await getDefaultAppearance(dependencies, ada),
+    log: await readLog(dependencies, ada),
+    emails: dependencies.email.messages.length,
+  });
+
+  for (const loseAccess of [
+    () => changeRole(dependencies, ada, bo.id, "admin"),
+    () => deactivate(dependencies, ada, bo.id),
+  ]) {
+    await loseAccess();
+    const before = await readAll();
+    for (const attempt of [
+      () => changeRole(dependencies, bo, bo.id, "owner"),
+      () => changeRole(dependencies, bo, ada.id, "support"),
+      () => reactivate(dependencies, bo, bo.id),
+      () => deactivate(dependencies, bo, cleo.id),
+      () => inviteStaffMember(dependencies, bo, { email: "bo-2@fernway.test", role: "owner" }),
+      () => resendInvitation(dependencies, bo, invitationId),
+      () => revokeInvitation(dependencies, bo, invitationId),
+      () => changeDefaultAppearance(dependencies, bo, { preset: "rose", radius: "square" }),
+    ]) {
+      // Reactivating someone who is not Deactivated changes nothing, so there is nothing to refuse.
+      const outcome = await attempt().catch((error: unknown) => error);
+      if (outcome !== undefined) expect(outcome).toBeInstanceOf(RefusedError);
+      expect(await readAll()).toEqual(before);
+    }
+  }
 });
 
 test("an Invitation whose email cannot be sent is not recorded", async ({ dependencies }) => {
