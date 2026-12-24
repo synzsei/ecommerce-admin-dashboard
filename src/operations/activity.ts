@@ -61,10 +61,7 @@ export type Activity =
   | { kind: "product-created"; name: string }
   | { kind: "product-renamed"; from: string; to: string }
   | { kind: "product-description-changed"; name: string }
-  /**
-   * In words such as "$4.90", as with settings, and a Category by its name. The name may be that of
-   * a Variant, such as "T-shirt, M, Blue".
-   */
+  /** In words such as "$4.90", as with settings, and a Category by its name. */
   | {
       kind: "product-changed";
       name: string;
@@ -82,9 +79,18 @@ export type Activity =
   | { kind: "option-value-renamed"; name: string; option: string; from: string; to: string }
   | { kind: "option-value-removed"; name: string; option: string; value: string }
   | { kind: "option-values-reordered"; name: string; option: string }
+  /** The name of a Variant includes that of its Product, as in "T-shirt, M, Blue". */
+  | {
+      kind: "variant-changed";
+      name: string;
+      detail: Exclude<ProductDetail, "categoryId">;
+      from: string | null;
+      to: string | null;
+    }
   | { kind: "variant-added"; name: string }
   | { kind: "variant-removed"; name: string }
-  | { kind: "variant-sale-changed"; name: string; isOnSale: boolean };
+  | { kind: "variant-put-on-sale"; name: string }
+  | { kind: "variant-taken-off-sale"; name: string };
 
 const list = new Intl.ListFormat("en");
 
@@ -131,7 +137,8 @@ function describe(what: Activity, person: string | null) {
       return `Renamed the Product ${what.from} to ${what.to}`;
     case "product-description-changed":
       return `Changed the description of ${what.name}`;
-    case "product-changed": {
+    case "product-changed":
+    case "variant-changed": {
       const changed = `${productDetailNames[what.detail]} of ${what.name}`;
       return describeChange(changed, what.from, what.to);
     }
@@ -159,8 +166,10 @@ function describe(what: Activity, person: string | null) {
       return `Added the Variant ${what.name}`;
     case "variant-removed":
       return `Removed the Variant ${what.name}`;
-    case "variant-sale-changed":
-      return what.isOnSale ? `Put ${what.name} on sale` : `Took ${what.name} off sale`;
+    case "variant-put-on-sale":
+      return `Put ${what.name} on sale`;
+    case "variant-taken-off-sale":
+      return `Took ${what.name} off sale`;
   }
 }
 

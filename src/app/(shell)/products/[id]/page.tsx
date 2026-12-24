@@ -48,7 +48,8 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
   // What the fields start with, as someone would type it.
   const { name, description, categoryId } = product;
   const details = { name, description, categoryId };
-  const saved = hasOptions ? details : { ...details, ...writeVariant(variants[0]!) };
+  const onlyVariant = writeVariant(variants[0]!);
+  const saved = hasOptions ? details : { ...details, ...onlyVariant };
 
   return (
     <>
@@ -57,7 +58,13 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
         <Card title="Details" className="sm:col-span-2 lg:col-span-3">
           {canChange ? (
             <EditForm what="details" saved={saved} onSave={change.bind(null, product.id)}>
-              <ProductFields currency={currency} categories={categories} saved={saved} />
+              <ProductFields
+                currency={currency}
+                categories={categories}
+                saved={details}
+                savedVariant={onlyVariant}
+                hasOptions={hasOptions}
+              />
             </EditForm>
           ) : (
             <ProductDetails product={product} currency={currency} />

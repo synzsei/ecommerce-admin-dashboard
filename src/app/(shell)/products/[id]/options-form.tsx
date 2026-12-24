@@ -97,7 +97,7 @@ function OptionFields({ saved, variants, isPending, onSave }: OptionFieldsProps)
                 <ItemButtons
                   items={options}
                   index={index}
-                  fallbackName={`Option ${index + 1}`}
+                  kind="Option"
                   canRemove
                   onChange={setOptions}
                   focusOn={focusOn}
@@ -207,7 +207,7 @@ function OptionField({
             <ItemButtons
               items={values}
               index={index}
-              fallbackName={`value ${index + 1}`}
+              kind="value"
               canRemove={values.length > 1}
               onChange={setValues}
               focusOn={focusOn}
@@ -229,8 +229,7 @@ type ItemButtonsProps<Item> = {
   /** All of the Options, or all values of one. */
   items: Item[];
   index: number;
-  /** What to call the item until it has a name. */
-  fallbackName: string;
+  kind: "Option" | "value";
   canRemove: boolean;
   onChange: (items: Item[]) => void;
   focusOn: (id: string) => void;
@@ -242,21 +241,22 @@ type ItemButtonsProps<Item> = {
 function ItemButtons<Item extends { id: string; name: string }>({
   items,
   index,
-  fallbackName,
+  kind,
   canRemove,
   onChange,
   focusOn,
   onMoved,
 }: ItemButtonsProps<Item>) {
   const item = items[index]!;
-  const name = item.name.trim() || fallbackName;
+  // Says what it is, because a Variant may have the same name.
+  const name = `${kind} ${item.name.trim() || index + 1}`;
   const last = items.length - 1;
   const idOf = (direction: "up" | "down") => `${item.id}-${direction}`;
 
   function move(direction: "up" | "down") {
     const place = direction === "up" ? index - 1 : index + 1;
     onChange(items.toSpliced(index, 1).toSpliced(place, 0, item));
-    onMoved(`${name} is now ${place + 1} of ${items.length}.`);
+    onMoved(`${item.name.trim() || name} is now ${place + 1} of ${items.length}.`);
     // At either end, the button that was pressed can do no more.
     focusOn(idOf(place === 0 ? "down" : place === last ? "up" : direction));
   }

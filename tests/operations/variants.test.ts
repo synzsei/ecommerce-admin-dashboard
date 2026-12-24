@@ -274,6 +274,8 @@ test("changes to Options are recorded, and nothing if they stay the same", async
     "Added XL to the Option Sizes of T-shirt",
     "Reordered the values of the Option Sizes of T-shirt",
     "Added the Option Color to T-shirt, with Red",
+    // Its SKU and prices are gone.
+    "Removed the Variant T-shirt, Slim, M",
     "Reordered the Options of T-shirt",
   ]);
 });
@@ -606,4 +608,59 @@ test("Support sees the Variants but cannot change them", async ({ dependencies }
 
   expect(variants.map(({ name }) => name)).toEqual(["S", "M"]);
   expect(await getProduct(dependencies, support, id)).toEqual(before);
+});
+
+test("what replaces an Option takes after the Variants that stay", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+  const id = await addShirtIn(dependencies, ada, { Size: ["S"], Color: ["Red", "Blue"] });
+  const [red, blue] = await readVariants(dependencies, ada, id);
+  await setVariantOnSale(dependencies, ada, id, red!.id, false);
+  await changeVariant(dependencies, ada, id, blue!.id, { price: "99", compareAtPrice: "" });
+  await orderVariant(dependencies, blue!.id);
+
+  await setOptions(dependencies, ada, id, { Size: ["S"], Fit: ["Slim", "Wide"] });
+
+  expect(await readVariants(dependencies, ada, id)).toMatchObject([
+    { id: blue!.id, name: "S, Slim", price: 99_00, compareAtPrice: null, isOnSale: true },
+    { name: "S, Wide", price: 99_00, compareAtPrice: null, isOnSale: true },
+  ]);
+});
+
+test("made-up SKUs do not repeat what a value used to be called", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+  const id = await addShirtIn(dependencies, ada, { Size: ["S", "M"] });
+  const { options: from } = (await getProduct(dependencies, ada, id))!;
+  const [small, medium] = [from[0]!.values[0]!, from[0]!.values[1]!];
+
+  await changeOptions(dependencies, ada, id, {
+    from,
+    to: [{ ...from[0]!, values: [{ ...medium, name: "Medium" }, small] }],
+  });
+  await setOptions(dependencies, ada, id, { Size: ["Medium", "S", "L"] });
+
+  expect(await readSkus(dependencies, ada, id)).toEqual(["Medium: TEE-M", "S: TEE", "L: TEE-L"]);
+});
+
+test("a Product can be opened while someone changes its Options", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+  const id = await addShirtIn(dependencies, ada, { Size: ["S", "M"] });
+  let isChanging = true;
+
+  async function keepOpening() {
+    while (isChanging) {
+      const { options, variants } = (await getProduct(dependencies, ada, id))!;
+      expect(variants).toHaveLength(options[0]!.values.length);
+    }
+  }
+  async function keepChanging() {
+    try {
+      for (let round = 0; round < 40; round++) {
+        await setOptions(dependencies, ada, id, { Size: round % 2 ? ["S", "M"] : ["S", "L"] });
+      }
+    } finally {
+      isChanging = false;
+    }
+  }
+
+  await Promise.all([keepOpening(), keepOpening(), keepOpening(), keepChanging()]);
 });

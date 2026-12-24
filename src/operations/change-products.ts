@@ -9,7 +9,7 @@ import { requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { optional, tidyText } from "./text-input";
-import type { Database, Transaction } from "@/server/db/database";
+import type { Transaction } from "@/server/db/database";
 import {
   category,
   optionValue,
@@ -38,7 +38,7 @@ export const variantFields = {
   compareAtPrice: optional(amountInput('a "compare at" price')),
 };
 
-async function readOptions(db: Database | Transaction, productId: string) {
+async function readOptions(db: Transaction, productId: string) {
   const rows = await db
     .select({
       id: productOption.id,
@@ -58,7 +58,7 @@ async function readOptions(db: Database | Transaction, productId: string) {
 }
 
 /** The Variants of a Product, in the order of its Options and their values. */
-async function readVariants(db: Database | Transaction, productId: string, options: Option[]) {
+async function readVariants(db: Transaction, productId: string, options: Option[]) {
   const rows = await db
     .select({
       id: variant.id,
@@ -91,7 +91,8 @@ async function readVariants(db: Database | Transaction, productId: string, optio
 
 export type Variant = Awaited<ReturnType<typeof readVariants>>[number];
 
-export async function readProduct(db: Database | Transaction, id: string) {
+/** Reads in several steps, so nobody may change the Product in between. */
+export async function readProduct(db: Transaction, id: string) {
   const [found] = await db
     .select({
       id: product.id,
@@ -162,9 +163,9 @@ export function requireHigherCompareAtPrice(
   }
 }
 
-/** For the Activity Log. The name is that of the Variant, or of a Product without Options. */
+/** For the Activity Log. A Product without Options is said to have changed itself. */
 export function describeVariantChanges(
-  name: string,
+  { kind, name }: { kind: "product-changed" | "variant-changed"; name: string },
   before: Sellable,
   after: Sellable,
   currency: Currency,
@@ -181,5 +182,5 @@ export function describeVariantChanges(
   ] as const;
   return changes
     .filter(({ detail }) => after[detail] !== before[detail])
-    .map((change) => ({ kind: "product-changed", name, ...change }));
+    .map((change) => ({ kind, name, ...change }));
 }

@@ -38,6 +38,7 @@ const variantChanges = z.object(variantFields).partial();
 const priceChanges = variantChanges.omit({ sku: true });
 
 export type VariantInput = z.input<z.ZodObject<typeof variantFields>>;
+export type PricesInput = z.input<typeof priceChanges>;
 
 const optionsInput = z
   .array(
@@ -65,7 +66,7 @@ const optionsInput = z
   )
   .max(MAX_OPTIONS, `A Product can have at most ${MAX_OPTIONS} Options.`);
 
-type OptionsChange = {
+export type OptionsChange = {
   /** The Options as they were when the change was thought up. */
   from: Option[];
   /** All of them as they should be, in order. */
@@ -90,23 +91,33 @@ const writeSkuEnding = (values: string) =>
     .replace(/^-|-$/g, "");
 
 /**
- * Makes up SKUs that nothing else has, such as "TEE-M-RED" for a T-shirt whose first Variant has
- * "TEE" or "TEE-S-RED". Each is given the name of a new Variant.
+ * What the SKUs of a Product begin with, before the part that is about the values: "TEE", if its
+ * first Variant is "TEE" or, in S and Red, "TEE-S-RED". If that does not tell, because the values
+ * have other names by now, it is what all of its SKUs begin with.
  */
-async function createSkuWriter(tx: Transaction, first: Variant) {
-  const ending = `-${writeSkuEnding(first.name)}`;
-  const base =
-    ending.length > 1 && first.sku.toUpperCase().endsWith(ending)
-      ? first.sku.slice(0, -ending.length)
-      : first.sku;
-  const sku = sql<string>`lower(${variant.sku})`;
+function findSkuBase(variants: Variant[]) {
+  const { name, sku } = variants[0]!;
+  const ending = `-${writeSkuEnding(name)}`;
+  if (ending.length > 1 && sku.toUpperCase().endsWith(ending)) return sku.slice(0, -ending.length);
+  const parts = sku.split("-");
+  const others = variants.map((variant) => variant.sku.split("-"));
+  const end = parts.findIndex((part, index) => others.some((other) => other[index] !== part));
+  return end > 0 ? parts.slice(0, end).join("-") : sku;
+}
+
+/**
+ * Makes up SKUs that nothing else has, such as "TEE-M-RED" for a T-shirt that has these Variants
+ * already. Each is given the name of a new one.
+ */
+async function createSkuWriter(tx: Transaction, variants: Variant[]) {
+  const base = findSkuBase(variants);
   // Leaves room for a number, which may replace the end of a long one.
   const start = base.slice(0, MAX_SKU_LENGTH - 10);
   const alike = await tx
-    .select({ sku })
+    .select({ sku: variant.sku })
     .from(variant)
-    .where(sql`starts_with(${sku}, lower(${start}))`);
-  const taken = new Set(alike.map(({ sku }) => sku));
+    .where(sql`starts_with(lower(${variant.sku}), lower(${start}))`);
+  const taken = new Set(alike.map(({ sku }) => sku.toLowerCase()));
 
   return (name: string) => {
     const wanted = [base, writeSkuEnding(name)].filter(Boolean).join("-");
@@ -324,8 +335,14 @@ export async function changeOptions(
       after.filter(({ id }) => !before.some((option) => option.id === id)),
       kept.map(({ variant, valueIds }) => ({ id: variant.id, valueIds })),
     );
-    await insertVariants(tx, productId, after, added, await createSkuWriter(tx, variants[0]!));
-    return describeOptionChanges(name, before, after);
+    await insertVariants(tx, productId, after, added, await createSkuWriter(tx, variants));
+    return [
+      ...describeOptionChanges(name, before, after),
+      ...dropped.map((variant): Activity => ({
+        kind: "variant-removed",
+        name: nameInFull({ name }, variant),
+      })),
+    ];
   });
 }
 
@@ -342,7 +359,7 @@ function findVariants({ options, variants }: Product, ids: string[]) {
 }
 
 /** Such as "T-shirt, M, Blue", for the Activity Log. */
-const nameInFull = (product: Product, { name }: Pick<Variant, "name">) =>
+const nameInFull = (product: Pick<Product, "name">, { name }: Pick<Variant, "name">) =>
   `${product.name}, ${name}`;
 
 /** Changes the SKU or prices of a Variant. What is left out stays as it is. */
@@ -362,7 +379,12 @@ export async function changeVariant(
     const { sku, price, compareAtPrice } = after;
     await tx.update(variant).set({ sku, price, compareAtPrice }).where(eq(variant.id, id));
     const { currency } = await readStore(tx);
-    return describeVariantChanges(nameInFull(product, after), before!, after, currency);
+    return describeVariantChanges(
+      { kind: "variant-changed", name: nameInFull(product, after) },
+      before!,
+      after,
+      currency,
+    );
   });
 }
 
@@ -372,7 +394,7 @@ export async function setVariantPrices(
   actor: StaffMember,
   productId: string,
   ids: string[],
-  input: Partial<Omit<VariantInput, "sku">>,
+  input: PricesInput,
 ) {
   await changeVariants(dependencies, actor, async (tx) => {
     const changes = priceChanges.parse(input);
@@ -386,7 +408,14 @@ export async function setVariantPrices(
       requireHigherCompareAtPrice(after, before.name);
       const { price, compareAtPrice } = after;
       await tx.update(variant).set({ price, compareAtPrice }).where(eq(variant.id, before.id));
-      what.push(...describeVariantChanges(nameInFull(product, before), before, after, currency));
+      what.push(
+        ...describeVariantChanges(
+          { kind: "variant-changed", name: nameInFull(product, before) },
+          before,
+          after,
+          currency,
+        ),
+      );
     }
     return what;
   });
@@ -405,7 +434,12 @@ export async function setVariantOnSale(
     const [found] = findVariants(product, [id]);
     if (found!.isOnSale === isOnSale) return [];
     await tx.update(variant).set({ isOnSale }).where(eq(variant.id, id));
-    return [{ kind: "variant-sale-changed", name: nameInFull(product, found!), isOnSale }];
+    return [
+      {
+        kind: isOnSale ? "variant-put-on-sale" : "variant-taken-off-sale",
+        name: nameInFull(product, found!),
+      },
+    ];
   });
 }
 
@@ -443,7 +477,7 @@ export async function addVariant(
       throw new RefusedError("This combination no longer exists.");
     }
     const { source } = findMostAlike(variants, valueIds);
-    const writeSku = await createSkuWriter(tx, variants[0]!);
+    const writeSku = await createSkuWriter(tx, variants);
     await insertVariants(tx, productId, options, [{ valueIds, source, isSplit: false }], writeSku);
     const name = nameCombination(options, valueIds);
     return [{ kind: "variant-added", name: nameInFull(product, { name }) }];

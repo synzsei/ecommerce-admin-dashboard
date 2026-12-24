@@ -22,6 +22,8 @@ import { ProductStatusLabel } from "./product-status-label";
 
 export const metadata: Metadata = { title: "Products" };
 
+const archiveFormId = "archive-products";
+
 export default async function ProductsPage({ searchParams }: PageProps<"/products">) {
   const actor = await requireActingStaffMember();
   if (!isAllowed(actor, "products:view")) return <NotAllowed actor={actor} />;
@@ -75,7 +77,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 sort: "name",
                 cell: ({ id, name }) => (
                   <span className="flex items-center gap-3">
-                    {canChange && <SelectRow formId="archive-products" id={id} name={name} />}
+                    {canChange && <SelectRow formId={archiveFormId} id={id} name={name} />}
                     <Link href={`/products/${id}`} className="min-w-0 py-1 underline">
                       {name}
                     </Link>
@@ -85,8 +87,8 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
               {
                 header: "SKU",
                 sort: "sku",
-                cell: ({ sku, variants }) =>
-                  variants === 1 ? sku : `${sku} and ${variants - 1} more`,
+                cell: ({ sku, variantCount }) =>
+                  variantCount === 1 ? sku : `${sku} and ${variantCount - 1} more`,
               },
               { header: "Category", cell: ({ category }) => category },
               {
@@ -101,7 +103,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 cell: ({ status }) => <ProductStatusLabel status={status} />,
               },
             ]}
-            bulkActions={canChange && <ArchiveForm id="archive-products" />}
+            bulkActions={canChange && <ArchiveForm id={archiveFormId} />}
             empty={
               canChange
                 ? "Create the first one with the button above."

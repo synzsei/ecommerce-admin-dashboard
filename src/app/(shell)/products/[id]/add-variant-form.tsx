@@ -3,7 +3,7 @@
 import { useChangeArea } from "@/app/change-area";
 import { Button } from "@/components/button";
 import { SelectField } from "@/components/select-field";
-import { addOne } from "./actions";
+import { addMissing } from "./actions";
 
 type AddVariantFormProps = {
   productId: string;
@@ -19,7 +19,7 @@ export function AddVariantForm({ productId, missing }: AddVariantFormProps) {
     event.preventDefault();
     const key = new FormData(event.currentTarget).get("combination");
     const { valueIds, name } = missing.find((combination) => combination.key === key)!;
-    change(() => addOne(productId, valueIds), `${name} was added.`);
+    change(() => addMissing(productId, valueIds), `${name} was added.`);
   }
 
   return (

@@ -38,13 +38,21 @@ export function VariantFields({ currency, saved }: VariantFieldsProps) {
 type ProductFieldsProps = {
   currency: Currency;
   categories: { id: string; name: string }[];
-  /** What the fields start with, for a Product that exists. Has no SKU if its Variants do. */
-  saved?: Omit<ProductInput, keyof VariantInput> & Partial<VariantInput>;
+  /** What the fields start with, for a Product that exists. */
+  saved?: Omit<ProductInput, keyof VariantInput>;
+  savedVariant?: VariantInput;
+  /** Leaves out the SKU and prices, because each Variant has its own. */
+  hasOptions?: boolean;
 };
 
 /** Everything that is filled in for a Product, new or not. */
-export function ProductFields({ currency, categories, saved }: ProductFieldsProps) {
-  const hasOwnSku = saved?.sku !== undefined || !saved;
+export function ProductFields({
+  currency,
+  categories,
+  saved,
+  savedVariant,
+  hasOptions = false,
+}: ProductFieldsProps) {
   return (
     <>
       <TextField label="Name" name="name" autoComplete="off" required defaultValue={saved?.name} />
@@ -68,9 +76,9 @@ export function ProductFields({ currency, categories, saved }: ProductFieldsProp
             </option>
           ))}
         </SelectField>
-        {hasOwnSku && <VariantFields currency={currency} saved={saved as ProductInput} />}
+        {!hasOptions && <VariantFields currency={currency} saved={savedVariant} />}
       </div>
-      {hasOwnSku && (
+      {!hasOptions && (
         <p className="text-muted-foreground">
           The &quot;compare at&quot; price is a higher one to compare with, such as the price before
           a sale. Leave it empty if there is none.

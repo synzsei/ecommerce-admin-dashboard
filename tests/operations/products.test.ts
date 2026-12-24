@@ -48,7 +48,7 @@ test("a Manager creates a Product as a Draft, which is listed and recorded", asy
         id,
         name: "Oak side table",
         sku: "OAK-1",
-        variants: 1,
+        variantCount: 1,
         category: "Furniture",
         lowestPrice: 129_50,
         highestPrice: 129_50,
@@ -273,7 +273,7 @@ test("a Product with Options is listed once, with the range of its prices", asyn
     name: "Rug",
     // The first of its SKUs.
     sku: "A-RUG",
-    variants: 3,
+    variantCount: 3,
     lowestPrice: 40_00,
     highestPrice: 90_00,
   });

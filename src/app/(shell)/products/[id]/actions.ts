@@ -8,6 +8,8 @@ import {
   removeVariant,
   setVariantOnSale,
   setVariantPrices,
+  type OptionsChange,
+  type PricesInput,
   type VariantInput,
 } from "@/operations/variants";
 import { getDependencies } from "@/server/dependencies";
@@ -15,7 +17,7 @@ import { getDependencies } from "@/server/dependencies";
 /** What was typed stays after a refusal, also if the Product is gone. */
 const keepsForm = { refreshesAfterRefusal: false };
 
-export async function saveOptions(productId: string, change: Parameters<typeof changeOptions>[3]) {
+export async function saveOptions(productId: string, change: OptionsChange) {
   return makeChange(
     (actor) => changeOptions(getDependencies(), actor, productId, change),
     keepsForm,
@@ -29,11 +31,7 @@ export async function saveVariant(productId: string, id: string, changes: Partia
   );
 }
 
-export async function setPrices(
-  productId: string,
-  ids: string[],
-  prices: Parameters<typeof setVariantPrices>[4],
-) {
+export async function setPrices(productId: string, ids: string[], prices: PricesInput) {
   return makeChange(
     (actor) => setVariantPrices(getDependencies(), actor, productId, ids, prices),
     keepsForm,
@@ -44,10 +42,10 @@ export async function setOnSale(productId: string, id: string, isOnSale: boolean
   return makeChange((actor) => setVariantOnSale(getDependencies(), actor, productId, id, isOnSale));
 }
 
-export async function removeOne(productId: string, id: string) {
+export async function remove(productId: string, id: string) {
   return makeChange((actor) => removeVariant(getDependencies(), actor, productId, id));
 }
 
-export async function addOne(productId: string, valueIds: string[]) {
+export async function addMissing(productId: string, valueIds: string[]) {
   return makeChange((actor) => addVariant(getDependencies(), actor, productId, valueIds));
 }

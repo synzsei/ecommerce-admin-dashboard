@@ -57,6 +57,9 @@ export function VariantPricesForm({ id, productId, currency }: VariantPricesForm
         Set for selected
       </Button>
       <SelectionButtons all="Select all" />
+      <p className="w-full text-muted-foreground">
+        Without an amount, a &quot;compare at&quot; price is removed.
+      </p>
     </form>
   );
 }

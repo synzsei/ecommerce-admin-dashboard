@@ -12,7 +12,7 @@ import type { Currency } from "@/operations/money";
 import type { Variant } from "@/operations/products";
 import type { VariantInput } from "@/operations/variants";
 import { VariantFields } from "../product-fields";
-import { removeOne, saveVariant, setOnSale } from "./actions";
+import { remove, saveVariant, setOnSale } from "./actions";
 
 type VariantActionsProps = {
   productId: string;
@@ -111,7 +111,7 @@ function RemoveQuestion({ productId, variant, onDone }: RemoveQuestionProps) {
         {!isOrdered && (
           <Button
             disabled={isPending}
-            onClick={() => change(() => removeOne(productId, id), `${name} was removed.`, onDone)}
+            onClick={() => change(() => remove(productId, id), `${name} was removed.`, onDone)}
           >
             {isPending ? "Removing…" : "Remove Variant"}
           </Button>

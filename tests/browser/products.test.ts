@@ -290,17 +290,17 @@ test("values are reordered by keyboard, and Variants removed, added again and ta
     await page.keyboard.type(size);
   }
 
-  await page.getByRole("button", { name: "Move L up" }).focus();
+  await page.getByRole("button", { name: "Move value L up" }).focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Move L up" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Move value L up" })).toBeFocused();
   await expect(page.getByText("L is now 2 of 3.")).toBeAttached();
   await page.keyboard.press("Enter");
   // It cannot go further up.
-  await expect(page.getByRole("button", { name: "Move L down" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Move value L down" })).toBeFocused();
   await page.getByRole("button", { name: "Save Options" }).click();
   await expect(names(page)).toHaveText(["L", "S", "M"]);
 
-  const removeButton = page.getByRole("button", { name: "Remove M" }).last();
+  const removeButton = page.getByRole("button", { name: "Remove M" });
   await removeButton.click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove Variant" }).click();
   await expect(page.getByText("M was removed.")).toBeFocused();
@@ -315,7 +315,7 @@ test("values are reordered by keyboard, and Variants removed, added again and ta
     .from(variant)
     .where(eq(variant.sku, `${word}-01`));
   expect(ordered).toBeDefined();
-  await page.getByRole("button", { name: "Remove L" }).last().click();
+  await page.getByRole("button", { name: "Remove L" }).click();
   await orderVariant({ db }, ordered!.id);
   await page.getByRole("dialog").getByRole("button", { name: "Remove Variant" }).click();
   await expect(

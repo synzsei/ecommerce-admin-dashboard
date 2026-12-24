@@ -80,9 +80,10 @@ export function planVariants<Variant extends AnyVariant & { isOrdered: boolean }
     else kept.set(key, { variant, valueIds });
   }
 
+  const staying = variants.filter((variant) => !dropped.includes(variant));
   const added = combinations.flatMap((valueIds): NewVariant<Variant>[] => {
     if (kept.has(combinationKey(valueIds))) return [];
-    const { source, shared } = findMostAlike(variants, valueIds);
+    const { source, shared } = findMostAlike(staying.length > 0 ? staying : variants, valueIds);
     const isSplit = shared === stayingCount;
     const isNew = valueIds.some((id, index) => placeBefore[index]! >= 0 && !oldValues.has(id));
     return isSplit || isNew ? [{ valueIds, source, isSplit }] : [];

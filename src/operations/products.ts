@@ -59,35 +59,35 @@ export async function listProducts(
   const view = productViewInput.parse(input);
   const { search, sort, direction } = view;
   const bySku = sql`lower(${variant.sku})`;
-  const sold = db
+  const ofVariants = db
     .select({
       productId: variant.productId,
       sku: sql<string>`(array_agg(${variant.sku} order by ${bySku}))[1]`.as("sku"),
-      variants: count().as("variants"),
+      variantCount: count().as("variant_count"),
       lowestPrice: sql`min(${variant.price})`.mapWith(variant.price).as("lowest_price"),
       highestPrice: sql`max(${variant.price})`.mapWith(variant.price).as("highest_price"),
       isFound: (search ? sql`bool_or(${contains(variant.sku, search)})` : sql`true`).as("is_found"),
     })
     .from(variant)
     .groupBy(variant.productId)
-    .as("sold");
+    .as("of_variants");
   const found = db
     .select({
       id: product.id,
       name: product.name,
-      sku: sold.sku,
-      variants: sold.variants,
+      sku: ofVariants.sku,
+      variantCount: ofVariants.variantCount,
       category: sql<string>`${category.name}`.as("category"),
-      lowestPrice: sold.lowestPrice,
-      highestPrice: sold.highestPrice,
+      lowestPrice: ofVariants.lowestPrice,
+      highestPrice: ofVariants.highestPrice,
       status: product.status,
     })
     .from(product)
-    .innerJoin(sold, eq(sold.productId, product.id))
+    .innerJoin(ofVariants, eq(ofVariants.productId, product.id))
     .innerJoin(category, eq(category.id, product.categoryId))
     .where(
       and(
-        search ? or(contains(product.name, search), sold.isFound) : undefined,
+        search ? or(contains(product.name, search), ofVariants.isFound) : undefined,
         view.category ? eq(product.categoryId, view.category) : undefined,
         view.status ? eq(product.status, view.status) : undefined,
       ),
@@ -111,7 +111,11 @@ export async function listProducts(
 /** Everything about a Product, or nothing if there is no such Product. */
 export async function getProduct({ db }: Dependencies, actor: StaffMember, id: string) {
   requirePermission(actor, "products:view");
-  return readProduct(db, id);
+  // All of it as it was at one moment, because someone may just be changing the Options.
+  return db.transaction((tx) => readProduct(tx, id), {
+    isolationLevel: "repeatable read",
+    accessMode: "read only",
+  });
 }
 
 /** Adds a Product that comes in one form, as a Draft. Returns its id. */
@@ -146,7 +150,10 @@ function describeChanges(before: Product, after: Product, currency: Currency): A
   }
   if (after.options.length > 0) return what;
   const [from, to] = [before.variants[0]!, after.variants[0]!];
-  return [...what, ...describeVariantChanges(name, from, to, currency)];
+  return [
+    ...what,
+    ...describeVariantChanges({ kind: "product-changed", name }, from, to, currency),
+  ];
 }
 
 /**
