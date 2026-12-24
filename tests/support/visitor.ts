@@ -12,16 +12,17 @@ import { initialAppearance, type Appearance } from "@/operations/appearance";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
 import { requestPasswordReset } from "@/operations/password-reset";
-import { createProduct } from "@/operations/products";
+import { createProduct, getProduct } from "@/operations/products";
 import type { Role } from "@/operations/roles";
 import type { StaffMember } from "@/operations/staff-member";
 import { startTwoFactorSetup, turnOnTwoFactor } from "@/operations/two-factor";
+import { removeVariant } from "@/operations/variants";
 import { connectToDatabase, type Database } from "@/server/db/database";
 import { readCode } from "./authenticator";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
 import { createClock, createStandIns } from "./stand-ins";
-import { addCategory, readToken } from "./store";
+import { addCategory, addProduct, readToken, setOptions } from "./store";
 
 type NewStaffMember = {
   role?: Role;
@@ -65,6 +66,7 @@ export const test = base.extend<
     turnOnTwoFactor: (person: Person) => Promise<string>;
     addCategories: (count: number) => Promise<string>;
     addProducts: (count: number) => Promise<string>;
+    addProductWithOptions: () => Promise<string>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -175,6 +177,25 @@ export const test = base.extend<
         });
       }
       return word;
+    });
+  },
+
+  /**
+   * Adds a Product in the Sizes S and M and the Colors Red and Blue, of which "M, Blue" was removed.
+   * Returns the page that it is on.
+   */
+  addProductWithOptions: async ({ db }, provide) => {
+    await provide(async () => {
+      const dependencies = withStandIns(db);
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      const word = `Test-${randomUUID().slice(0, 8)}`;
+      const categoryId = await addCategory(dependencies, creator, word);
+      const id = await addProduct(dependencies, creator, { name: word, categoryId });
+      await setOptions(dependencies, creator, id, { Size: ["S", "M"], Color: ["Red", "Blue"] });
+      const { variants } = (await getProduct(dependencies, creator, id))!;
+      const last = variants.find(({ name }) => name === "M, Blue")!;
+      await removeVariant(dependencies, creator, id, last.id);
+      return `/products/${id}`;
     });
   },
 

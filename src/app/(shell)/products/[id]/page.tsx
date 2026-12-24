@@ -6,7 +6,6 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { PageHeadline } from "@/components/page-headline";
 import { listCategoryChoices } from "@/operations/categories";
 import { getStore } from "@/operations/get-store";
-import { writeAmount } from "@/operations/money";
 import { isAllowed } from "@/operations/permissions";
 import { getProduct } from "@/operations/products";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
@@ -15,8 +14,11 @@ import { NotAllowed } from "../../not-allowed";
 import { change } from "../actions";
 import { ProductFields } from "../product-fields";
 import { ProductStatusLabel } from "../product-status-label";
+import { OptionsForm } from "./options-form";
 import { ProductActions } from "./product-actions";
 import { ProductDetails } from "./product-details";
+import { VariantTable } from "./variant-table";
+import { writeVariant } from "./write-variant";
 
 /** Looked up once per request, for the title and the page. */
 const findProduct = cache(async (id: string) => {
@@ -41,15 +43,12 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
     getStore(dependencies, actor),
     listCategoryChoices(dependencies, actor),
   ]);
+  const { options, variants } = product;
+  const hasOptions = options.length > 0;
   // What the fields start with, as someone would type it.
-  const saved = {
-    name: product.name,
-    description: product.description,
-    categoryId: product.categoryId,
-    sku: product.sku,
-    price: writeAmount(product.price),
-    compareAtPrice: product.compareAtPrice === null ? "" : writeAmount(product.compareAtPrice),
-  };
+  const { name, description, categoryId } = product;
+  const details = { name, description, categoryId };
+  const saved = hasOptions ? details : { ...details, ...writeVariant(variants[0]!) };
 
   return (
     <>
@@ -70,6 +69,16 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
           </CardFigure>
           {canChange && <ProductActions product={product} />}
         </Card>
+        {canChange && (
+          <Card title="Options" className="sm:col-span-2 lg:col-span-4">
+            <OptionsForm productId={product.id} saved={options} variants={variants} />
+          </Card>
+        )}
+        {hasOptions && (
+          <Card title="Variants" className="sm:col-span-2 lg:col-span-4">
+            <VariantTable product={product} currency={currency} canChange={canChange} />
+          </Card>
+        )}
       </BentoGrid>
     </>
   );

@@ -28,15 +28,14 @@ const settingNames = {
 export type Setting = keyof typeof settingNames;
 export const settings = Object.keys(settingNames) as Setting[];
 
-/** What can change about a Product and is short enough to repeat, as entries call it. */
+/** What can change about a Product or Variant and is short enough to repeat, as entries call it. */
 const productDetailNames = {
   categoryId: "Category",
   sku: "SKU",
   price: "price",
   compareAtPrice: '"compare at" price',
 };
-export type ProductDetail = keyof typeof productDetailNames;
-export const productDetails = Object.keys(productDetailNames) as ProductDetail[];
+type ProductDetail = keyof typeof productDetailNames;
 
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
@@ -62,7 +61,10 @@ export type Activity =
   | { kind: "product-created"; name: string }
   | { kind: "product-renamed"; from: string; to: string }
   | { kind: "product-description-changed"; name: string }
-  /** In words such as "$4.90", as with settings, and a Category by its name. */
+  /**
+   * In words such as "$4.90", as with settings, and a Category by its name. The name may be that of
+   * a Variant, such as "T-shirt, M, Blue".
+   */
   | {
       kind: "product-changed";
       name: string;
@@ -71,7 +73,20 @@ export type Activity =
       to: string | null;
     }
   | { kind: "product-status-changed"; name: string; from: ProductStatus; to: ProductStatus }
-  | { kind: "product-deleted"; name: string };
+  | { kind: "product-deleted"; name: string }
+  | { kind: "option-added"; name: string; option: string; values: string[] }
+  | { kind: "option-renamed"; name: string; from: string; to: string }
+  | { kind: "option-removed"; name: string; option: string }
+  | { kind: "options-reordered"; name: string }
+  | { kind: "option-value-added"; name: string; option: string; value: string }
+  | { kind: "option-value-renamed"; name: string; option: string; from: string; to: string }
+  | { kind: "option-value-removed"; name: string; option: string; value: string }
+  | { kind: "option-values-reordered"; name: string; option: string }
+  | { kind: "variant-added"; name: string }
+  | { kind: "variant-removed"; name: string }
+  | { kind: "variant-sale-changed"; name: string; isOnSale: boolean };
+
+const list = new Intl.ListFormat("en");
 
 function describeChange(name: string, from: string | null, to: string | null) {
   if (from === null) return `Set the ${name} to ${to}`;
@@ -124,6 +139,28 @@ function describe(what: Activity, person: string | null) {
       return `Changed the Product Status of ${what.name} from ${productStatusNames[what.from]} to ${productStatusNames[what.to]}`;
     case "product-deleted":
       return `Deleted the Product ${what.name}`;
+    case "option-added":
+      return `Added the Option ${what.option} to ${what.name}, with ${list.format(what.values)}`;
+    case "option-renamed":
+      return `Renamed the Option ${what.from} of ${what.name} to ${what.to}`;
+    case "option-removed":
+      return `Removed the Option ${what.option} from ${what.name}`;
+    case "options-reordered":
+      return `Reordered the Options of ${what.name}`;
+    case "option-value-added":
+      return `Added ${what.value} to the Option ${what.option} of ${what.name}`;
+    case "option-value-renamed":
+      return `Renamed ${what.from} to ${what.to} in the Option ${what.option} of ${what.name}`;
+    case "option-value-removed":
+      return `Removed ${what.value} from the Option ${what.option} of ${what.name}`;
+    case "option-values-reordered":
+      return `Reordered the values of the Option ${what.option} of ${what.name}`;
+    case "variant-added":
+      return `Added the Variant ${what.name}`;
+    case "variant-removed":
+      return `Removed the Variant ${what.name}`;
+    case "variant-sale-changed":
+      return what.isOnSale ? `Put ${what.name} on sale` : `Took ${what.name} off sale`;
   }
 }
 

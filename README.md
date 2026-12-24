@@ -164,9 +164,14 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/list-view.ts`: what the lists in tables have in common. An operation behind one takes
   its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
   `listViewShape`, as `categories.ts` does.
-- `src/operations/products.ts`: Products, whose SKU and price are kept on a Variant. Every Product has
-  exactly one for now, which pages never mention. The `order_line` table exists only so that a Product
-  that has been ordered cannot be deleted; nothing fills it yet.
+- `src/operations/products.ts`: Products. Every Product has at least one Variant, which has the SKU and
+  prices. One without Options has exactly one, which pages never mention. The `order_line` table exists
+  only so that what has been ordered cannot be deleted; nothing fills it yet.
+- `src/operations/variants.ts`: Options, and the Variants they make. `changeOptions` takes all Options of
+  a Product as they should be; `planVariants` in `combinations.ts` decides which Variants stay, go and
+  are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
+  is Active, so whatever sells one has to check `isOnSale` as well as the Product Status.
+  `change-products.ts` holds what these operations share with those on Products.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly. On phones, pages
@@ -180,7 +185,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   reads the view from the page's link and writes the links to other views; `DataTable` draws the rest,
   including the cards on phones and the loading, empty and nothing-found states. For changes to a row,
   put a `ChangeArea` around the table, which says how they went even when the row is gone. What can be
-  done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`.
+  done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`, with the
+  parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

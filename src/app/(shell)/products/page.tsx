@@ -3,20 +3,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChangeArea } from "@/app/change-area";
 import { readListView } from "@/app/list-view";
+import { SelectRow } from "@/app/select-rows";
 import { buttonStyle } from "@/components/button";
 import { Card } from "@/components/card";
 import { DataTable } from "@/components/data-table";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { listCategoryChoices } from "@/operations/categories";
 import { getStore } from "@/operations/get-store";
-import { formatMoney } from "@/operations/money";
+import { formatPriceRange } from "@/operations/money";
 import { isAllowed } from "@/operations/permissions";
 import { productStatuses, productStatusNames } from "@/operations/product-status";
 import { listProducts, productViewInput } from "@/operations/products";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
-import { ArchiveForm, SelectProduct } from "./archive-form";
+import { ArchiveForm } from "./archive-form";
 import { ProductStatusLabel } from "./product-status-label";
 
 export const metadata: Metadata = { title: "Products" };
@@ -74,27 +75,33 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
                 sort: "name",
                 cell: ({ id, name }) => (
                   <span className="flex items-center gap-3">
-                    {canChange && <SelectProduct id={id} name={name} />}
+                    {canChange && <SelectRow formId="archive-products" id={id} name={name} />}
                     <Link href={`/products/${id}`} className="min-w-0 py-1 underline">
                       {name}
                     </Link>
                   </span>
                 ),
               },
-              { header: "SKU", sort: "sku", cell: ({ sku }) => sku },
+              {
+                header: "SKU",
+                sort: "sku",
+                cell: ({ sku, variants }) =>
+                  variants === 1 ? sku : `${sku} and ${variants - 1} more`,
+              },
               { header: "Category", cell: ({ category }) => category },
               {
                 header: "Price",
                 sort: "price",
                 kind: "number",
-                cell: ({ price }) => formatMoney(price, currency),
+                cell: ({ lowestPrice, highestPrice }) =>
+                  formatPriceRange(lowestPrice, highestPrice, currency),
               },
               {
                 header: "Product Status",
                 cell: ({ status }) => <ProductStatusLabel status={status} />,
               },
             ]}
-            bulkActions={canChange && <ArchiveForm />}
+            bulkActions={canChange && <ArchiveForm id="archive-products" />}
             empty={
               canChange
                 ? "Create the first one with the button above."

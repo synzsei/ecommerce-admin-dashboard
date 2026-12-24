@@ -1,19 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, exists, inArray, or, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { productDetails, recordActivity, type Activity, type ProductDetail } from "./activity";
-import { explainConstraint } from "./broken-constraint";
+import type { Activity } from "./activity";
+import {
+  changeProducts,
+  describeVariantChanges,
+  lockProduct,
+  readProduct,
+  requireHigherCompareAtPrice,
+  variantFields,
+  type Product,
+} from "./change-products";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
-import { amountInput, formatMoney, type Currency } from "./money";
+import type { Currency } from "./money";
 import { requirePermission } from "./permissions";
 import { explainWhyKept, productStatuses, type ProductStatus } from "./product-status";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
-import { linesOfText, optional, tidyText } from "./text-input";
-import type { Database, Transaction } from "@/server/db/database";
-import { category, orderLine, product, variant } from "@/server/db/schema";
+import { linesOfText, tidyText } from "./text-input";
+import type { Transaction } from "@/server/db/database";
+import { category, product, variant } from "@/server/db/schema";
 
 /** As typed into a form. */
 const productInput = z.object({
@@ -24,12 +32,10 @@ const productInput = z.object({
     z.string().max(5000, "Use at most 5000 characters for the description."),
   ),
   categoryId: z.string().min(1, "Choose a Category."),
-  sku: tidyText.pipe(
-    z.string().min(1, "Enter a SKU.").max(60, "Use at most 60 characters for the SKU."),
-  ),
-  price: amountInput("a price"),
-  compareAtPrice: optional(amountInput('a "compare at" price')),
+  ...variantFields,
 });
+
+export type { Product, Variant } from "./change-products";
 
 export type ProductInput = z.input<typeof productInput>;
 
@@ -43,7 +49,7 @@ export const productViewInput = z.object({
   status: z.enum(productStatuses).optional(),
 });
 
-/** The Products, each with its SKU and price. */
+/** The Products, each with its SKU and price, or the first SKU and range of prices of its Variants. */
 export async function listProducts(
   { db }: Dependencies,
   actor: StaffMember,
@@ -52,21 +58,36 @@ export async function listProducts(
   requirePermission(actor, "products:view");
   const view = productViewInput.parse(input);
   const { search, sort, direction } = view;
+  const bySku = sql`lower(${variant.sku})`;
+  const sold = db
+    .select({
+      productId: variant.productId,
+      sku: sql<string>`(array_agg(${variant.sku} order by ${bySku}))[1]`.as("sku"),
+      variants: count().as("variants"),
+      lowestPrice: sql`min(${variant.price})`.mapWith(variant.price).as("lowest_price"),
+      highestPrice: sql`max(${variant.price})`.mapWith(variant.price).as("highest_price"),
+      isFound: (search ? sql`bool_or(${contains(variant.sku, search)})` : sql`true`).as("is_found"),
+    })
+    .from(variant)
+    .groupBy(variant.productId)
+    .as("sold");
   const found = db
     .select({
       id: product.id,
       name: product.name,
-      sku: variant.sku,
+      sku: sold.sku,
+      variants: sold.variants,
       category: sql<string>`${category.name}`.as("category"),
-      price: variant.price,
+      lowestPrice: sold.lowestPrice,
+      highestPrice: sold.highestPrice,
       status: product.status,
     })
     .from(product)
-    .innerJoin(variant, eq(variant.productId, product.id))
+    .innerJoin(sold, eq(sold.productId, product.id))
     .innerJoin(category, eq(category.id, product.categoryId))
     .where(
       and(
-        search ? or(contains(product.name, search), contains(variant.sku, search)) : undefined,
+        search ? or(contains(product.name, search), sold.isFound) : undefined,
         view.category ? eq(product.categoryId, view.category) : undefined,
         view.status ? eq(product.status, view.status) : undefined,
       ),
@@ -75,7 +96,8 @@ export async function listProducts(
 
   const { offset, ...pages } = await findPage(db, found, view.page);
   const byName = sql`lower(${found.name})`;
-  const columns = { name: byName, sku: sql`lower(${found.sku})`, price: found.price };
+  const price = direction === "asc" ? found.lowestPrice : found.highestPrice;
+  const columns = { name: byName, sku: sql`lower(${found.sku})`, price };
   const rows = await db
     .select()
     .from(found)
@@ -86,63 +108,10 @@ export async function listProducts(
   return { rows, ...pages };
 }
 
-async function readProduct(db: Database | Transaction, id: string) {
-  const [found] = await db
-    .select({
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      categoryId: product.categoryId,
-      category: category.name,
-      status: product.status,
-      sku: variant.sku,
-      price: variant.price,
-      compareAtPrice: variant.compareAtPrice,
-      /** Whether it ever was, in which case it cannot be deleted. */
-      isOrdered: exists(db.select().from(orderLine).where(eq(orderLine.variantId, variant.id)))
-        .mapWith(Boolean)
-        .as("is_ordered"),
-    })
-    .from(product)
-    .innerJoin(variant, eq(variant.productId, product.id))
-    .innerJoin(category, eq(category.id, product.categoryId))
-    .where(eq(product.id, id));
-  return found ?? null;
-}
-
-export type Product = NonNullable<Awaited<ReturnType<typeof readProduct>>>;
-
 /** Everything about a Product, or nothing if there is no such Product. */
 export async function getProduct({ db }: Dependencies, actor: StaffMember, id: string) {
   requirePermission(actor, "products:view");
   return readProduct(db, id);
-}
-
-type Prices = { price: number; compareAtPrice: number | null };
-
-function requireHigherCompareAtPrice({ price, compareAtPrice }: Prices) {
-  if (compareAtPrice !== null && compareAtPrice <= price) {
-    throw new RefusedError('The "compare at" price must be higher than the price.');
-  }
-}
-
-/** Makes a change to the Products, and records everything that the work says it did. */
-async function changeProducts(
-  { db, clock }: Dependencies,
-  actor: StaffMember,
-  work: (tx: Transaction) => Promise<Activity[]>,
-) {
-  requirePermission(actor, "products:manage");
-  try {
-    await db.transaction(async (tx) => {
-      for (const what of await work(tx)) await recordActivity({ db: tx, clock }, actor, what);
-    });
-  } catch (error) {
-    throw explainConstraint(error, {
-      variant_sku_unique: "Another Product already has this SKU.",
-      product_category_id_category_id_fk: "This Category no longer exists. Choose another.",
-    });
-  }
 }
 
 /** Adds a Product that comes in one form, as a Draft. Returns its id. */
@@ -164,27 +133,6 @@ export async function createProduct(
   return id;
 }
 
-/** Reads a Product that is about to change. Until then, nobody else can change or order it. */
-async function lockProduct(tx: Transaction, id: string) {
-  await tx.select({ id: product.id }).from(product).where(eq(product.id, id)).for("update");
-  await tx.select({ id: variant.id }).from(variant).where(eq(variant.productId, id)).for("update");
-  // Only now, because the locks wait for anyone who is just doing so.
-  const found = await readProduct(tx, id);
-  if (!found) throw new RefusedError("This Product no longer exists.");
-  return found;
-}
-
-/** For the Activity Log. */
-function describe(saved: Product, currency: Currency): Record<ProductDetail, string | null> {
-  const { category, sku, price, compareAtPrice } = saved;
-  return {
-    categoryId: category,
-    sku,
-    price: formatMoney(price, currency),
-    compareAtPrice: compareAtPrice === null ? null : formatMoney(compareAtPrice, currency),
-  };
-}
-
 function describeChanges(before: Product, after: Product, currency: Currency): Activity[] {
   const { name } = after;
   const what: Activity[] = [];
@@ -192,15 +140,19 @@ function describeChanges(before: Product, after: Product, currency: Currency): A
   if (after.description !== before.description) {
     what.push({ kind: "product-description-changed", name });
   }
-  const [from, to] = [describe(before, currency), describe(after, currency)];
-  for (const detail of productDetails) {
-    if (after[detail] === before[detail]) continue;
-    what.push({ kind: "product-changed", name, detail, from: from[detail], to: to[detail] });
+  if (after.categoryId !== before.categoryId) {
+    const [from, to] = [before.category, after.category];
+    what.push({ kind: "product-changed", name, detail: "categoryId", from, to });
   }
-  return what;
+  if (after.options.length > 0) return what;
+  const [from, to] = [before.variants[0]!, after.variants[0]!];
+  return [...what, ...describeVariantChanges(name, from, to, currency)];
 }
 
-/** Changes a Product. What is left out stays as it is. */
+/**
+ * Changes a Product. What is left out stays as it is. The SKU and prices are only for a Product
+ * without Options.
+ */
 export async function changeProduct(
   dependencies: Dependencies,
   actor: StaffMember,
@@ -210,11 +162,20 @@ export async function changeProduct(
   await changeProducts(dependencies, actor, async (tx) => {
     const changes = productChanges.parse(input);
     const before = await lockProduct(tx, id);
-    const { name, description, categoryId, sku, price, compareAtPrice } = { ...before, ...changes };
-    requireHigherCompareAtPrice({ price, compareAtPrice });
-
+    const { sku, price, compareAtPrice, ...rest } = changes;
+    const { name, description, categoryId } = { ...before, ...rest };
     await tx.update(product).set({ name, description, categoryId }).where(eq(product.id, id));
-    await tx.update(variant).set({ sku, price, compareAtPrice }).where(eq(variant.productId, id));
+
+    if (sku !== undefined || price !== undefined || compareAtPrice !== undefined) {
+      if (before.options.length > 0) {
+        throw new RefusedError(
+          "This Product now has Options, so each of its Variants has its own SKU and price.",
+        );
+      }
+      requireHigherCompareAtPrice({ ...before.variants[0]!, ...changes });
+      await tx.update(variant).set({ sku, price, compareAtPrice }).where(eq(variant.productId, id));
+    }
+
     const after = (await readProduct(tx, id))!;
     const { currency } = await readStore(tx);
     return describeChanges(before, after, currency);

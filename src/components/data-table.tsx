@@ -117,32 +117,7 @@ async function Results<Row extends { id: string }, View extends AnyView>(
             {listView.isNarrowed ? "Try other words or filters, or show everything." : empty}
           </p>
         ) : (
-          // The roles are there because some browsers drop them from a table that is laid out
-          // differently, as it is on phones.
-          <table role="table" aria-label={names.many} className="block w-full md:table">
-            <thead role="rowgroup" className="block md:table-header-group">
-              <tr role="row" className="flex flex-wrap gap-2 pb-3 md:table-row">
-                {columns.map((column) => (
-                  <Header key={column.header} column={column} listView={listView} />
-                ))}
-              </tr>
-            </thead>
-            <tbody role="rowgroup" className="flex flex-col gap-3 md:table-row-group">
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  role="row"
-                  className="flex flex-col gap-2 rounded-menu border border-border p-4 md:table-row md:border-0"
-                >
-                  {columns.map((column, index) => (
-                    <Cell key={column.header} column={column} isFirst={index === 0}>
-                      {column.cell(row)}
-                    </Cell>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Table label={names.many} columns={columns} rows={rows} listView={listView} />
         )}
         {pageCount > 1 && (
           <nav
@@ -177,16 +152,61 @@ async function Results<Row extends { id: string }, View extends AnyView>(
   );
 }
 
+type TableProps<Row extends { id: string }, View extends AnyView> = {
+  label: string;
+  columns: Column<Row, View["sort"]>[];
+  rows: Row[];
+  /** Without it, the rows stay in the order they are given. */
+  listView?: ListView<View>;
+};
+
+/** Just the rows, for a short list that needs no search or pages. */
+export function Table<Row extends { id: string }, View extends AnyView = AnyView>({
+  label,
+  columns,
+  rows,
+  listView,
+}: TableProps<Row, View>) {
+  return (
+    // The roles are there because some browsers drop them from a table that is laid out
+    // differently, as it is on phones.
+    <table role="table" aria-label={label} className="block w-full md:table">
+      <thead role="rowgroup" className="block md:table-header-group">
+        <tr role="row" className="flex flex-wrap gap-2 pb-3 md:table-row">
+          {columns.map((column) => (
+            <Header key={column.header} column={column} listView={listView} />
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="flex flex-col gap-3 md:table-row-group">
+        {rows.map((row) => (
+          <tr
+            key={row.id}
+            role="row"
+            className="flex flex-col gap-2 rounded-menu border border-border p-4 md:table-row md:border-0"
+          >
+            {columns.map((column, index) => (
+              <Cell key={column.header} column={column} isFirst={index === 0}>
+                {column.cell(row)}
+              </Cell>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 type HeaderProps<Row, View extends AnyView> = {
   column: Column<Row, View["sort"]>;
-  listView: ListView<View>;
+  listView?: ListView<View>;
 };
 
 function Header<Row, View extends AnyView>({
   column: { header, sort, kind },
   listView,
 }: HeaderProps<Row, View>) {
-  if (!sort) {
+  if (!sort || !listView) {
     return (
       <th
         role="columnheader"
@@ -246,7 +266,9 @@ function Cell<Row>({ column: { header, kind }, isFirst, children }: CellProps<Ro
       className={clsx(
         "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere md:table-cell md:border-t md:border-border md:p-3",
         kind && "md:text-right",
-        kind === "number" && "tabular-nums",
+        // Buttons break between words at most.
+        kind === "actions" && "md:wrap-normal",
+        kind === "number" && "tabular-nums md:whitespace-nowrap",
       )}
     >
       {kind !== "actions" && <span className="text-muted-foreground md:hidden">{header}</span>}
