@@ -15,6 +15,7 @@ import {
 import type { Activity } from "../../operations/activity";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
 import type { Currency } from "../../operations/money";
+import { productStatuses } from "../../operations/product-status";
 import { roles } from "../../operations/roles";
 
 const moment = () => timestamp({ withTimezone: true });
@@ -208,17 +209,53 @@ export const category = pgTable(
   (table) => [uniqueIndex("category_name_unique").on(sql`lower(${table.name})`)],
 );
 
-/** Only what Categories need to know of a Product. Nothing adds one yet. */
+export const productStatus = pgEnum("product_status", productStatuses);
+
 export const product = pgTable(
   "product",
   {
     id: text().primaryKey(),
     name: text().notNull(),
+    description: text().notNull().default(""),
+    status: productStatus().notNull().default("draft"),
     categoryId: text()
       .notNull()
       .references(() => category.id),
   },
   (table) => [index().on(table.categoryId)],
+);
+
+/** What can be bought of a Product. Every Product has at least one, and none can have two yet. */
+export const variant = pgTable(
+  "variant",
+  {
+    id: text().primaryKey(),
+    productId: text()
+      .notNull()
+      .references(() => product.id, { onDelete: "cascade" }),
+    sku: text().notNull(),
+    price: cents().notNull(),
+    /** What it cost before, or would elsewhere. */
+    compareAtPrice: cents(),
+  },
+  (table) => [
+    index().on(table.productId),
+    // Also holds for two people using the same SKU at the same moment.
+    uniqueIndex("variant_sku_unique").on(sql`lower(${table.sku})`),
+    check("variant_compare_at_price_is_higher", sql`${table.compareAtPrice} > ${table.price}`),
+  ],
+);
+
+/** Only what Products need to know of an Order. Nothing adds one yet. */
+export const orderLine = pgTable(
+  "order_line",
+  {
+    id: text().primaryKey(),
+    variantId: text()
+      .notNull()
+      .references(() => variant.id),
+  },
+  (table) => [index().on(table.variantId)],
 );
 
 /**

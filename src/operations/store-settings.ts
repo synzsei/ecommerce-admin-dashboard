@@ -9,17 +9,10 @@ import { replaceImage } from "./replace-image";
 import type { StaffMember } from "./staff-member";
 import { emailInput } from "./staff-member-input";
 import { storeNameInput } from "./store-name-input";
+import { linesOfText, optional } from "./text-input";
 import { describeTimeZone, timeZones } from "./time-zone";
 import type { Database, Transaction } from "@/server/db/database";
 import { store } from "@/server/db/schema";
-
-/** Text that may be left blank, which is kept as nothing. */
-const optional = <Output>(schema: z.ZodType<Output, string>) =>
-  z
-    .string()
-    .trim()
-    .transform((text) => text || null)
-    .pipe(schema.nullable());
 
 /** As typed into a form. */
 const settingsInput = z.object({
@@ -29,8 +22,7 @@ const settingsInput = z.object({
     // Loose, because people write them in many ways, such as "030/123456" or with an extension.
     z.string().regex(/(\d\D*){3}/, "Enter a phone number with at least 3 digits."),
   ),
-  // Browsers send the end of a line as two characters.
-  address: optional(z.string().transform((lines) => lines.replaceAll("\r\n", "\n"))),
+  address: optional(linesOfText),
   currency: z.string().pipe(z.enum(currencies, "Choose a currency from the list.")),
   timeZone: z
     .string()

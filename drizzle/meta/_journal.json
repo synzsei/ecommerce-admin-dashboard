@@ -71,6 +71,13 @@
       "when": 1798133092710,
       "tag": "0009_wrong_password",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798134659718,
+      "tag": "0010_products",
+      "breakpoints": true
     }
   ]
 }

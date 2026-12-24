@@ -5,6 +5,7 @@ import { presetNames, radiusNames, type DefaultAppearance } from "./appearance";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { requirePermission } from "./permissions";
+import { productStatusNames, type ProductStatus } from "./product-status";
 import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
@@ -27,6 +28,16 @@ const settingNames = {
 export type Setting = keyof typeof settingNames;
 export const settings = Object.keys(settingNames) as Setting[];
 
+/** What can change about a Product and is short enough to repeat, as entries call it. */
+const productDetailNames = {
+  categoryId: "Category",
+  sku: "SKU",
+  price: "price",
+  compareAtPrice: '"compare at" price',
+};
+export type ProductDetail = keyof typeof productDetailNames;
+export const productDetails = Object.keys(productDetailNames) as ProductDetail[];
+
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
  * used must keep its shape. Refer to a Staff Member or Customer by id, never by name: names change,
@@ -47,9 +58,22 @@ export type Activity =
   | { kind: "logo-removed" }
   | { kind: "category-created"; name: string }
   | { kind: "category-renamed"; from: string; to: string }
-  | { kind: "category-deleted"; name: string };
+  | { kind: "category-deleted"; name: string }
+  | { kind: "product-created"; name: string }
+  | { kind: "product-renamed"; from: string; to: string }
+  | { kind: "product-description-changed"; name: string }
+  /** In words such as "$4.90", as with settings, and a Category by its name. */
+  | {
+      kind: "product-changed";
+      name: string;
+      detail: ProductDetail;
+      from: string | null;
+      to: string | null;
+    }
+  | { kind: "product-status-changed"; name: string; from: ProductStatus; to: ProductStatus }
+  | { kind: "product-deleted"; name: string };
 
-function describeSetting(name: string, from: string | null, to: string | null) {
+function describeChange(name: string, from: string | null, to: string | null) {
   if (from === null) return `Set the ${name} to ${to}`;
   if (to === null) return `Removed the ${name}, which was ${from}`;
   return `Changed the ${name} from ${from} to ${to}`;
@@ -75,7 +99,7 @@ function describe(what: Activity, person: string | null) {
     case "default-appearance-changed":
       return `Changed the look for new staff to ${presetNames[what.preset]} with ${radiusNames[what.radius]} corners`;
     case "setting-changed":
-      return describeSetting(settingNames[what.setting], what.from, what.to);
+      return describeChange(settingNames[what.setting], what.from, what.to);
     case "logo-changed":
       return "Changed the Store's logo";
     case "logo-removed":
@@ -86,6 +110,20 @@ function describe(what: Activity, person: string | null) {
       return `Renamed the Category ${what.from} to ${what.to}`;
     case "category-deleted":
       return `Deleted the Category ${what.name}`;
+    case "product-created":
+      return `Created the Product ${what.name}`;
+    case "product-renamed":
+      return `Renamed the Product ${what.from} to ${what.to}`;
+    case "product-description-changed":
+      return `Changed the description of ${what.name}`;
+    case "product-changed": {
+      const changed = `${productDetailNames[what.detail]} of ${what.name}`;
+      return describeChange(changed, what.from, what.to);
+    }
+    case "product-status-changed":
+      return `Changed the Product Status of ${what.name} from ${productStatusNames[what.from]} to ${productStatusNames[what.to]}`;
+    case "product-deleted":
+      return `Deleted the Product ${what.name}`;
   }
 }
 
