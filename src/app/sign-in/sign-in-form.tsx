@@ -8,7 +8,8 @@ import { authClient } from "../auth-client";
 
 type Attempt = { email: string; problem?: string };
 
-function describeProblem(status: number) {
+function describeProblem({ status, code }: { status: number; code?: string }) {
+  if (code === "DEACTIVATED") return "You no longer have access. Ask an Owner or Admin.";
   // 400 is a malformed email or an overlong password, which is no reason to answer differently.
   if (status === 400 || status === 401) return "The email or password is incorrect.";
   if (status === 429) return "Too many attempts. Wait a moment, then try again.";
@@ -23,7 +24,7 @@ export function SignInForm() {
     const email = String(form.get("email"));
     const password = String(form.get("password"));
     const { error } = await authClient.signIn.email({ email, password });
-    if (error) return { email, problem: describeProblem(error.status) };
+    if (error) return { email, problem: describeProblem(error) };
 
     router.replace("/");
     router.refresh();

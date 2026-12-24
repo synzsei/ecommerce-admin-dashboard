@@ -133,6 +133,11 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   that pages may show.
   Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
   call them.
+- `src/operations/activity.ts`: the Activity Log. Every operation by which a Staff Member changes the
+  Store calls `recordActivity` in the transaction that makes the change; add a kind of entry there for
+  each new kind of change. What people choose only for themselves, such as their own look, is not
+  recorded. Entries can never be changed, and the database refuses to, so they refer to people by id:
+  the name is looked up whenever the log is read.
 - `src/operations/permissions.ts`: what each Role may do, for the whole product. Operations ask for a
   permission, never for a Role, and the Roles page is drawn from the same list. Some permissions are
   for features still to come; use those when building them.

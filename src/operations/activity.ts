@@ -1,0 +1,130 @@
+import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { z } from "zod";
+import { presetNames, radiusNames, type DefaultAppearance } from "./appearance";
+import type { Dependencies } from "./dependencies";
+import { requirePermission } from "./permissions";
+import { roleNames, type Role } from "./roles";
+import type { StaffMember } from "./staff-member";
+import { STORE_TIME_ZONE } from "./time-zone";
+import type { Transaction } from "@/server/db/database";
+import { activity, staffMember } from "@/server/db/schema";
+
+/**
+ * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
+ * used must keep its shape. Refer to a person by id, never by name: names change, and an Anonymized
+ * Customer's has to disappear from here too.
+ */
+export type Activity =
+  | { kind: "role-changed"; staffMemberId: string; from: Role; to: Role }
+  | { kind: "deactivated"; staffMemberId: string }
+  | { kind: "reactivated"; staffMemberId: string }
+  | { kind: "invitation-sent"; email: string; role: Role }
+  | { kind: "invitation-resent"; email: string }
+  | { kind: "invitation-revoked"; email: string }
+  | { kind: "invitation-accepted"; role: Role }
+  | ({ kind: "default-appearance-changed" } & DefaultAppearance);
+
+/** What happened, in words. The person is the Staff Member it happened to, if there is one. */
+function describe(what: Activity, person: string | null) {
+  switch (what.kind) {
+    case "role-changed":
+      return `Changed the Role of ${person} from ${roleNames[what.from]} to ${roleNames[what.to]}`;
+    case "deactivated":
+      return `Deactivated ${person}`;
+    case "reactivated":
+      return `Reactivated ${person}`;
+    case "invitation-sent":
+      return `Invited ${what.email} to join as ${roleNames[what.role]}`;
+    case "invitation-resent":
+      return `Resent the Invitation to ${what.email}`;
+    case "invitation-revoked":
+      return `Revoked the Invitation to ${what.email}`;
+    case "invitation-accepted":
+      return `Accepted an Invitation and joined as ${roleNames[what.role]}`;
+    case "default-appearance-changed":
+      return `Changed the look for new staff to ${presetNames[what.preset]} with ${radiusNames[what.radius]} corners`;
+  }
+}
+
+/**
+ * Adds an entry to the Activity Log. Every operation by which a Staff Member changes the Store calls
+ * this, in the transaction that makes the change, so that both are saved or neither is.
+ */
+export async function recordActivity(
+  { db, clock }: Pick<Dependencies, "clock"> & { db: Transaction },
+  actor: Pick<StaffMember, "id">,
+  what: Activity,
+) {
+  await db.insert(activity).values({ at: clock.now(), staffMemberId: actor.id, what });
+}
+
+const ENTRIES_PER_PAGE = 25;
+
+/** A day such as 2026-03-10. Postgres knows no year 0. */
+const dayInput = z.iso.date().refine((day) => day >= "0001");
+
+export const activityFilterInput = z.object({
+  /** Who made the change. */
+  staffMemberId: z.string().min(1).optional(),
+  /** The first and last day to include, in the Store's time zone. */
+  from: dayInput.optional(),
+  to: dayInput.optional(),
+  page: z.int().min(1).optional(),
+});
+
+export type ActivityFilter = z.infer<typeof activityFilterInput>;
+
+/** The moment a day of the Store begins, or one that many days later. */
+const startOf = (day: string, daysLater = 0) =>
+  sql`(${day}::date + ${daysLater}::int)::timestamp at time zone ${STORE_TIME_ZONE}`;
+
+/** What Staff Members changed, the latest first. */
+export async function listActivity(
+  { db }: Dependencies,
+  actor: StaffMember,
+  filter: ActivityFilter = {},
+) {
+  requirePermission(actor, "activity:view");
+  const { staffMemberId, from, to, page = 1 } = activityFilterInput.parse(filter);
+  const person = alias(staffMember, "person");
+  const found = await db
+    .select({
+      id: activity.id,
+      at: activity.at,
+      by: staffMember.name,
+      what: activity.what,
+      person: person.name,
+    })
+    .from(activity)
+    .innerJoin(staffMember, eq(staffMember.id, activity.staffMemberId))
+    .leftJoin(person, eq(person.id, sql`${activity.what} ->> 'staffMemberId'`))
+    .where(
+      and(
+        staffMemberId ? eq(activity.staffMemberId, staffMemberId) : undefined,
+        from ? gte(activity.at, startOf(from)) : undefined,
+        to ? lt(activity.at, startOf(to, 1)) : undefined,
+      ),
+    )
+    .orderBy(desc(activity.at), desc(activity.id))
+    // One more than fits, to know whether there are older ones.
+    .limit(ENTRIES_PER_PAGE + 1)
+    .offset((page - 1) * ENTRIES_PER_PAGE);
+
+  return {
+    entries: found.slice(0, ENTRIES_PER_PAGE).map(({ what, person, ...entry }) => ({
+      ...entry,
+      description: describe(what, person),
+    })),
+    hasOlder: found.length > ENTRIES_PER_PAGE,
+  };
+}
+
+/** Everyone the Activity Log can be narrowed to, by name. */
+export async function listActivityPeople({ db }: Dependencies, actor: StaffMember) {
+  requirePermission(actor, "activity:view");
+  return db
+    .select({ id: staffMember.id, name: staffMember.name, email: staffMember.email })
+    .from(staffMember)
+    .orderBy(asc(sql`lower(${staffMember.name})`), staffMember.email);
+}
