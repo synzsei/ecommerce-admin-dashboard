@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Dependencies } from "./dependencies";
-import { lockPassword, requirePassword, setPassword } from "./set-password";
+import { requirePassword, setPassword } from "./set-password";
 import type { StaffMember } from "./staff-member";
 import { passwordInput } from "./staff-member-input";
 
@@ -19,12 +19,11 @@ export async function changePassword(
 ) {
   const { currentPassword, newPassword, sessionId } = passwordChange.parse(input);
 
-  await db.transaction(async (tx) => {
-    await lockPassword(tx, actor.id);
-    await requirePassword(tx, actor.id, currentPassword);
-    await setPassword(
+  const check = { staffMemberId: actor.id, password: currentPassword };
+  await requirePassword({ db, clock }, check, (tx) =>
+    setPassword(
       { db: tx, clock },
       { staffMemberId: actor.id, password: newPassword, keepSessionId: sessionId },
-    );
-  });
+    ),
+  );
 }

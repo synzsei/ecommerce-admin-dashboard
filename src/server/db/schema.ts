@@ -146,6 +146,18 @@ export const twoFactor = pgTable("two_factor", {
   lockedUntil: moment(),
 });
 
+/**
+ * How often in a row someone signed in as this Staff Member entered a wrong current password, and
+ * when they last did. Goes once they enter the right one.
+ */
+export const wrongPassword = pgTable("wrong_password", {
+  staffMemberId: text()
+    .primaryKey()
+    .references(() => staffMember.id, { onDelete: "cascade" }),
+  count: integer().notNull(),
+  lastAt: moment().notNull(),
+});
+
 /** An Invitation is pending until it is accepted, revoked or past its expiry. */
 export const invitation = pgTable(
   "invitation",

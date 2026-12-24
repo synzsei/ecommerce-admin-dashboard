@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { RefusedError } from "./refused-error";
-import { lockPassword, requirePassword } from "./set-password";
+import { requirePassword } from "./set-password";
 import type { StaffMember } from "./staff-member";
 import type { Database, Transaction } from "@/server/db/database";
 import { staffMember, twoFactor } from "@/server/db/schema";
@@ -72,10 +72,8 @@ export async function turnOnTwoFactor(
 ) {
   const { key, code, password } = setupInput.parse(input);
 
-  return db.transaction(async (tx) => {
-    await lockPassword(tx, actor.id);
+  return requirePassword({ db, clock }, { staffMemberId: actor.id, password }, async (tx) => {
     if (await readIsOn(tx, actor)) throw new RefusedError("Two-factor sign-in is already on.");
-    await requirePassword(tx, actor.id, password);
     const app = new TOTP({ secret: Secret.fromBase32(key) });
     if (app.validate({ token: code, timestamp: clock.now().getTime(), window: 1 }) === null) {
       throw new RefusedError("That code is not right. Enter the one that your app shows now.");
@@ -99,16 +97,14 @@ export async function turnOnTwoFactor(
 
 /** Makes new backup codes, which like the first cannot be read again. The old ones stop working. */
 export async function replaceBackupCodes(
-  { db, encrypt }: Dependencies,
+  { db, clock, encrypt }: Dependencies,
   actor: StaffMember,
   input: z.input<typeof passwordOnly>,
 ) {
   const { password } = passwordOnly.parse(input);
 
-  return db.transaction(async (tx) => {
-    await lockPassword(tx, actor.id);
+  return requirePassword({ db, clock }, { staffMemberId: actor.id, password }, async (tx) => {
     if (!(await readIsOn(tx, actor))) throw new RefusedError("Two-factor sign-in is off.");
-    await requirePassword(tx, actor.id, password);
     const { backupCodes, encrypted } = await createBackupCodes(encrypt);
     await tx
       .update(twoFactor)
@@ -126,9 +122,7 @@ export async function turnOffTwoFactor(
 ) {
   const { password } = passwordOnly.parse(input);
 
-  await db.transaction(async (tx) => {
-    await lockPassword(tx, actor.id);
-    await requirePassword(tx, actor.id, password);
+  await requirePassword({ db, clock }, { staffMemberId: actor.id, password }, async (tx) => {
     await tx.delete(twoFactor).where(eq(twoFactor.userId, actor.id));
     await tx
       .update(staffMember)
