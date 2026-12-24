@@ -50,7 +50,11 @@ _Avoid_: Collection, tag, department, type
 
 **Variant**:
 The specific, purchasable form of a **Product**, such as "T-shirt, medium, blue". SKU, price and stock belong to the Variant, never to the Product.
-_Avoid_: SKU (that is only the Variant's code), option, item
+_Avoid_: SKU (that is only the Variant's code), item
+
+**Option**:
+A way in which a **Product**'s **Variants** differ, such as size or color. Each Variant has one value for every Option of its Product.
+_Avoid_: Attribute, property, variant
 
 **Stock Movement**:
 A single recorded change to a **Variant**'s stock, with its quantity, reason and cause. A Variant's stock is the sum of its Stock Movements.
@@ -119,6 +123,10 @@ _Avoid_: Revenue, income, earnings, profit
 **Average Order Value**:
 **Gross Sales** minus **Discounts**, divided by the number of paid **Orders**.
 _Avoid_: Basket size, average sale
+
+**Sales Target**:
+The **Net Sales** the **Store** aims to reach in a calendar month.
+_Avoid_: Goal, quota, budget
 
 ### Awareness
 
