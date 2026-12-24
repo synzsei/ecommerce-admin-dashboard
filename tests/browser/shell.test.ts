@@ -151,7 +151,14 @@ test.describe("on a phone 360 px wide", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test("nothing scrolls sideways", async ({ page, addStaff, addProducts, askForReset, invite }) => {
+  test("nothing scrolls sideways", async ({
+    page,
+    addStaff,
+    addProducts,
+    addProductWithOptions,
+    askForReset,
+    invite,
+  }) => {
     test.slow();
     for (const path of [
       "/sign-in",
@@ -177,6 +184,9 @@ test.describe("on a phone 360 px wide", () => {
     await page.getByRole("link", { name: `${word} 01` }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${word} 01`);
     expect(await sidewaysScroll(page), "a Product").toBe(0);
+    await page.goto(await addProductWithOptions());
+    await expect(page.getByRole("table", { name: "Variants" })).toBeVisible();
+    expect(await sidewaysScroll(page), "a Product with Options").toBe(0);
   });
 
   test("the rail is a bottom bar and the grid a single column", async ({ page }) => {

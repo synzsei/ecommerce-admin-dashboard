@@ -11,7 +11,11 @@ type EditFormProps<Values extends Record<string, string>> = {
   /** What each field starts with, by its name. When this changes, the fields start over from it. */
   saved: Values;
   /** The Server Action that saves what was edited. */
-  onSave: (edited: Partial<Values>) => Promise<Outcome>;
+  onSave: (edited: Partial<NoInfer<Values>>) => Promise<Outcome>;
+  /** For what else is to happen once it is saved, such as closing the dialog around it. */
+  onDone?: () => void;
+  /** Goes next to the Save button, such as one that closes the dialog around it. */
+  otherButton?: React.ReactNode;
   /** A field for each of them. */
   children: React.ReactNode;
 };
@@ -25,6 +29,8 @@ export function EditForm<Values extends Record<string, string>>({
   what,
   saved,
   onSave,
+  onDone,
+  otherButton,
   children,
 }: EditFormProps<Values>) {
   const { isPending, result, change } = useChange();
@@ -35,7 +41,7 @@ export function EditForm<Values extends Record<string, string>>({
     const edited = Object.keys(saved)
       .map((name) => [name, String(form.get(name))])
       .filter(([name, value]) => value !== saved[name!]);
-    change(() => onSave(Object.fromEntries(edited)), `Saved the ${what}.`);
+    change(() => onSave(Object.fromEntries(edited)), `Saved the ${what}.`, onDone);
   }
 
   return (
@@ -44,9 +50,12 @@ export function EditForm<Values extends Record<string, string>>({
       <div key={JSON.stringify(saved)} className="flex w-full flex-col gap-4">
         {children}
       </div>
-      <Button type="submit" disabled={isPending}>
-        {isPending ? "Saving…" : `Save ${what}`}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Saving…" : `Save ${what}`}
+        </Button>
+        {otherButton}
+      </div>
     </form>
   );
 }

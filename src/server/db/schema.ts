@@ -3,13 +3,16 @@ import {
   bigint,
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { Activity } from "../../operations/activity";
@@ -225,7 +228,35 @@ export const product = pgTable(
   (table) => [index().on(table.categoryId)],
 );
 
-/** What can be bought of a Product. Every Product has at least one, and none can have two yet. */
+/** A way in which the Variants of a Product differ. Its place among the others starts at 0. */
+export const productOption = pgTable(
+  "product_option",
+  {
+    id: text().primaryKey(),
+    productId: text()
+      .notNull()
+      .references(() => product.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    position: integer().notNull(),
+  },
+  (table) => [index().on(table.productId)],
+);
+
+export const optionValue = pgTable(
+  "option_value",
+  {
+    id: text().primaryKey(),
+    optionId: text()
+      .notNull()
+      .references(() => productOption.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    position: integer().notNull(),
+  },
+  // Only so that variant_value can refer to both.
+  (table) => [unique("option_value_of_option").on(table.optionId, table.id)],
+);
+
+/** What can be bought of a Product. Every Product has at least one, and without Options only one. */
 export const variant = pgTable(
   "variant",
   {
@@ -237,12 +268,35 @@ export const variant = pgTable(
     price: cents().notNull(),
     /** What it cost before, or would elsewhere. */
     compareAtPrice: cents(),
+    /** Whether it is sold while its Product is Active. Always, for a Product without Options. */
+    isOnSale: boolean().notNull().default(true),
   },
   (table) => [
     index().on(table.productId),
     // Also holds for two people using the same SKU at the same moment.
     uniqueIndex("variant_sku_unique").on(sql`lower(${table.sku})`),
     check("variant_compare_at_price_is_higher", sql`${table.compareAtPrice} > ${table.price}`),
+  ],
+);
+
+/** The one value that a Variant has for each Option of its Product. */
+export const variantValue = pgTable(
+  "variant_value",
+  {
+    variantId: text()
+      .notNull()
+      .references(() => variant.id, { onDelete: "cascade" }),
+    optionId: text().notNull(),
+    valueId: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.variantId, table.optionId] }),
+    foreignKey({
+      name: "variant_value_is_of_option",
+      columns: [table.optionId, table.valueId],
+      foreignColumns: [optionValue.optionId, optionValue.id],
+    }).onDelete("cascade"),
+    index().on(table.optionId, table.valueId),
   ],
 );
 

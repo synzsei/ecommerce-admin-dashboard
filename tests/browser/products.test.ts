@@ -1,7 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
-import { product } from "@/server/db/schema";
-import { orderProduct } from "../support/store";
+import { product, variant } from "@/server/db/schema";
+import { orderProduct, orderVariant } from "../support/store";
 import { arriveAs, test } from "../support/visitor";
 
 const names = (page: Page) => page.getByRole("rowheader");
@@ -211,4 +211,120 @@ test("a Product that does not exist leads nowhere", async ({ page, addStaff }) =
   await page.goto("/products/made-up");
 
   await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
+});
+
+test("a Manager adds Options, and sets the SKU and prices of the Variants they make", async ({
+  page,
+  addStaff,
+  addProducts,
+}) => {
+  test.slow();
+  const word = await addProducts(1);
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/products?search=${word}`);
+  await page.getByRole("link", { name: `${word} 01` }).click();
+
+  await page.getByRole("button", { name: "Add an Option" }).click();
+  await expect(page.getByLabel("Name, such as Size")).toBeFocused();
+  await page.keyboard.type("Size");
+  await page.getByLabel("Value 1 of Size").fill("S");
+  // Enter goes on to the next value.
+  await page.getByLabel("Value 1 of Size").press("Enter");
+  await expect(page.getByLabel("Value 2 of Size")).toBeFocused();
+  await page.keyboard.type("M");
+  await page.getByRole("button", { name: "Add an Option" }).click();
+  await page.keyboard.type("Color");
+  await page.getByLabel("Value 1 of Color").fill("Red");
+  await page.getByRole("button", { name: "Add a value to Color" }).click();
+  await page.keyboard.type("Blue");
+  await expect(page.getByText("Saving adds 3 Variants.")).toBeVisible();
+  await page.getByRole("button", { name: "Save Options" }).click();
+  await expect(page.getByText("Saved the Options.")).toBeFocused();
+  await expect(names(page)).toHaveText(["S, Red", "S, Blue", "M, Red", "M, Blue"]);
+  await expect(page.getByRole("row").nth(1)).toContainText(`${word}-01`);
+  // Each Variant has its own now.
+  await expect(page.getByLabel("SKU")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Edit M, Blue" }).click();
+  const dialog = page.getByRole("dialog", { name: "M, Blue" });
+  await dialog.getByLabel("SKU").fill(`${word}-01`);
+  await dialog.getByRole("button", { name: "Save Variant" }).click();
+  await expect(dialog.getByText("Another Product or Variant already has this SKU.")).toBeFocused();
+  await dialog.getByLabel("SKU").fill(`${word}-MB`);
+  await dialog.getByRole("button", { name: "Save Variant" }).click();
+  await expect(page.getByText("Saved M, Blue.")).toBeFocused();
+  await expect(page.getByRole("cell", { name: `${word}-MB` })).toBeVisible();
+
+  await page.getByRole("checkbox", { name: "Select M, Red" }).check();
+  await page.getByRole("checkbox", { name: "Select M, Blue" }).check();
+  await page.getByLabel("Amount (USD)").fill("12");
+  await page.getByRole("button", { name: "Set for selected" }).click();
+  await expect(page.getByText("Saved the price of 2 Variants.")).toBeFocused();
+  await expect(page.getByRole("cell", { name: "$12.00" })).toHaveCount(2);
+
+  await page.goto(`/products?search=${word}-mb`);
+  const row = page.getByRole("row").filter({ has: names(page) });
+  await expect(row).toContainText(`${word}-01 and 3 more`);
+  await expect(row).toContainText("$10.00 – $12.00");
+});
+
+test("values are reordered by keyboard, and Variants removed, added again and taken off sale", async ({
+  page,
+  db,
+  addStaff,
+  addProducts,
+}) => {
+  test.slow();
+  const word = await addProducts(1);
+  const [{ id } = { id: "" }] = await db
+    .select()
+    .from(product)
+    .where(eq(product.name, `${word} 01`));
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/products/${id}`);
+  await page.getByRole("button", { name: "Add an Option" }).click();
+  await page.keyboard.type("Size");
+  await page.getByLabel("Value 1 of Size").fill("S");
+  for (const size of ["M", "L"]) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(size);
+  }
+
+  await page.getByRole("button", { name: "Move value L up" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Move value L up" })).toBeFocused();
+  await expect(page.getByText("L is now 2 of 3.")).toBeAttached();
+  await page.keyboard.press("Enter");
+  // It cannot go further up.
+  await expect(page.getByRole("button", { name: "Move value L down" })).toBeFocused();
+  await page.getByRole("button", { name: "Save Options" }).click();
+  await expect(names(page)).toHaveText(["L", "S", "M"]);
+
+  const removeButton = page.getByRole("button", { name: "Remove M" });
+  await removeButton.click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove Variant" }).click();
+  await expect(page.getByText("M was removed.")).toBeFocused();
+  await expect(names(page)).toHaveText(["L", "S"]);
+  await page.getByRole("button", { name: "Add Variant" }).click();
+  await expect(page.getByText("M was added.")).toBeFocused();
+  await expect(names(page)).toHaveText(["L", "S", "M"]);
+
+  // It is ordered after the page has loaded. As the first, it kept the SKU of the Product.
+  const [ordered] = await db
+    .select()
+    .from(variant)
+    .where(eq(variant.sku, `${word}-01`));
+  expect(ordered).toBeDefined();
+  await page.getByRole("button", { name: "Remove L" }).click();
+  await orderVariant({ db }, ordered!.id);
+  await page.getByRole("dialog").getByRole("button", { name: "Remove Variant" }).click();
+  await expect(
+    page.getByText(
+      "L has been ordered, so it cannot be removed. You can take it off sale instead.",
+    ),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: "Take off sale L" }).click();
+  await expect(page.getByText("L is now off sale.")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Put on sale L" })).toBeVisible();
 });

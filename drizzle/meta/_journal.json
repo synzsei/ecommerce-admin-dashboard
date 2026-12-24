@@ -78,6 +78,13 @@
       "when": 1798134659718,
       "tag": "0010_products",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798152833711,
+      "tag": "0011_variants",
+      "breakpoints": true
     }
   ]
 }

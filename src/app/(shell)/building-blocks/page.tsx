@@ -7,7 +7,7 @@ import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
 import { Checkbox } from "@/components/checkbox";
-import { DataTable } from "@/components/data-table";
+import { DataTable, Table } from "@/components/data-table";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SaveOutcome } from "@/components/save-outcome";
@@ -176,6 +176,9 @@ export default async function BuildingBlocksPage() {
             ]}
             empty=""
           />
+        </Card>
+        <Card title="Short table" className="sm:col-span-2 lg:col-span-4">
+          <Table label="A few examples" columns={exampleTable.columns} rows={exampleRows} />
         </Card>
         <Card title="Table without rows" className="sm:col-span-2 lg:col-span-4">
           <DataTable

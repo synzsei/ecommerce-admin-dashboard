@@ -77,3 +77,7 @@ export const writeAmount = (cents: number) => (cents / 100).toFixed(2);
 export function formatMoney(cents: number, currency: Currency) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
+
+/** Such as "$10.00 – $15.00", or only "$10.00" if both are the same. */
+export const formatPriceRange = (lowest: number, highest: number, currency: Currency) =>
+  [...new Set([lowest, highest])].map((price) => formatMoney(price, currency)).join(" – ");

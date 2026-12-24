@@ -138,6 +138,22 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("a Product with Options is accessible, also when editing a Variant", async ({
+      page,
+      addStaff,
+      addProductWithOptions,
+    }) => {
+      const path = await addProductWithOptions();
+      await arriveAs(page, await addStaff());
+      await page.goto(path);
+      await expect(page.getByRole("table", { name: "Variants" })).toBeVisible();
+      await expectAccessible(page);
+
+      await page.getByRole("button", { name: "Edit M, Red" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();

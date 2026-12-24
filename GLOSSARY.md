@@ -49,7 +49,7 @@ The single group a **Product** belongs to. Categories form one flat list.
 _Avoid_: Collection, tag, department, type
 
 **Variant**:
-The specific, purchasable form of a **Product**, such as "T-shirt, medium, blue". SKU, price and stock belong to the Variant, never to the Product.
+The specific, purchasable form of a **Product**, such as "T-shirt, medium, blue". SKU, price and stock belong to the Variant, never to the Product. A Variant is sold only while its Product is Active, and can be taken off sale by itself, and one that has ever been ordered can only be taken off sale, never deleted.
 _Avoid_: SKU (that is only the Variant's code), item
 
 **Option**:

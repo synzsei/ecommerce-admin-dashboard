@@ -16,8 +16,9 @@ import { NotAllowedError } from "@/operations/permissions";
 import { changeStoreSettings } from "@/operations/store-settings";
 import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
+import { changeVariant, setVariantPrices } from "@/operations/variants";
 import { test } from "../support/operations";
-import { addCategory, join, orderProduct, setUpFernway } from "../support/store";
+import { addCategory, join, orderProduct, setOptions, setUpFernway } from "../support/store";
 
 /** What a Manager fills in for a Product, apart from its Category. */
 const oakTable = {
@@ -47,8 +48,10 @@ test("a Manager creates a Product as a Draft, which is listed and recorded", asy
         id,
         name: "Oak side table",
         sku: "OAK-1",
+        variantCount: 1,
         category: "Furniture",
-        price: 129_50,
+        lowestPrice: 129_50,
+        highestPrice: 129_50,
         status: "draft",
       },
     ],
@@ -73,16 +76,15 @@ test("a Product opens with everything that was filled in", async ({ dependencies
     categoryId,
   });
 
-  expect(await getProduct(dependencies, ada, id)).toEqual({
+  expect(await getProduct(dependencies, ada, id)).toMatchObject({
     id,
     name: "Oak side table",
     description: "Solid oak.\nMade in Portugal.",
     categoryId,
     category: "Furniture",
     status: "draft",
-    sku: "OAK-1",
-    price: 129_50,
-    compareAtPrice: 149_00,
+    options: [],
+    variants: [{ sku: "OAK-1", price: 129_50, compareAtPrice: 149_00 }],
     isOrdered: false,
   });
   expect(await getProduct(dependencies, ada, "made-up")).toBeNull();
@@ -250,6 +252,39 @@ test("Products with the same name each have a place in the list, 25 at a time", 
   expect(listed.toSorted()).toEqual(skus.toSorted());
 });
 
+test("a Product with Options is listed once, with the range of its prices", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const categoryId = await addCategory(dependencies, ada, "Furniture");
+  const ids = await fillProducts(dependencies, ada, {
+    Chair: { sku: "CH", price: "50", categoryId },
+    Rug: { sku: "RUG", price: "40", categoryId },
+    Table: { sku: "TB", price: "45", categoryId },
+  });
+  await setOptions(dependencies, ada, ids.Rug!, { Size: ["S", "M", "L"] });
+  const [, medium, large] = (await getProduct(dependencies, ada, ids.Rug!))!.variants;
+  await setVariantPrices(dependencies, ada, ids.Rug!, [large!.id], { price: "90" });
+  await changeVariant(dependencies, ada, ids.Rug!, medium!.id, { sku: "A-RUG" });
+
+  const { rows, total } = await listProducts(dependencies, ada);
+  expect(total).toBe(3);
+  expect(rows[1]).toMatchObject({
+    name: "Rug",
+    // The first of its SKUs.
+    sku: "A-RUG",
+    variantCount: 3,
+    lowestPrice: 40_00,
+    highestPrice: 90_00,
+  });
+  const found = finder(dependencies, ada);
+  expect(await found({ search: "rug-l" })).toEqual(["Rug"]);
+  expect(await found({ sort: "sku" })).toEqual(["Rug", "Chair", "Table"]);
+  // The cheapest Product first has the cheapest Variant, and the most expensive first the dearest.
+  expect(await found({ sort: "price" })).toEqual(["Rug", "Table", "Chair"]);
+  expect(await found({ sort: "price", direction: "desc" })).toEqual(["Rug", "Chair", "Table"]);
+});
+
 const readLog = async (dependencies: Dependencies, owner: StaffMember) =>
   (await listActivity(dependencies, owner)).entries.map(({ description }) => description);
 
@@ -369,9 +404,7 @@ test("a Product's changes are recorded, with the old and new values", async ({ d
     name: "Oak table",
     description: "Solid oak.",
     category: "Tables",
-    sku: "OAK-2",
-    price: 1099_00,
-    compareAtPrice: 1250_50,
+    variants: [{ sku: "OAK-2", price: 1099_00, compareAtPrice: 1250_50 }],
     status: "draft",
   });
   expect((await readLog(dependencies, ada)).slice(0, 6)).toEqual([
@@ -400,7 +433,10 @@ test("changing a Product leaves what is left out, and records nothing that staye
   expect(await listActivity(dependencies, ada)).toEqual(log);
 
   await changeProduct(dependencies, ada, id, { compareAtPrice: "" });
-  expect(await getProduct(dependencies, ada, id)).toEqual({ ...before, compareAtPrice: null });
+  expect(await getProduct(dependencies, ada, id)).toEqual({
+    ...before,
+    variants: [{ ...before!.variants[0]!, compareAtPrice: null }],
+  });
   expect((await readLog(dependencies, ada))[0]).toBe(
     'Removed the "compare at" price of Oak side table, which was $149.00',
   );
@@ -560,7 +596,7 @@ test("Support sees the Products but cannot change them", async ({ dependencies }
     await expect(attempt()).rejects.toThrow(NotAllowedError);
   }
 
-  expect(before).toMatchObject({ name: "Oak side table", price: 129_50 });
+  expect(before).toMatchObject({ name: "Oak side table", variants: [{ price: 129_50 }] });
   expect(await getProduct(dependencies, support, id)).toEqual(before);
   expect(await finder(dependencies, support)()).toEqual(["Oak side table"]);
 });
