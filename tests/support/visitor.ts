@@ -146,6 +146,7 @@ export const pagePaths = [
   "/roles",
   "/staff",
   "/activity",
+  "/settings",
   "/building-blocks",
   "/no-such-page",
 ];

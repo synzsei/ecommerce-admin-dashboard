@@ -45,7 +45,7 @@ test("a photo that is too large is refused with the reason, also just past the l
   await arriveAs(page, await addStaff());
   await page.goto("/profile");
 
-  const photo = page.getByLabel("Photo", { exact: true });
+  const photo = page.getByLabel("Choose a photo");
   await photo.setInputFiles({
     name: "large.png",
     mimeType: "image/png",

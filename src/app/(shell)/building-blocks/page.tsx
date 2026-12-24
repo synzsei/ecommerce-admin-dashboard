@@ -11,6 +11,7 @@ import { SegmentedMeter } from "@/components/segmented-meter";
 import { SelectField } from "@/components/select-field";
 import { StatusDot } from "@/components/status-dot";
 import { TabPills } from "@/components/tab-pills";
+import { TextAreaField } from "@/components/text-area-field";
 import { TextField } from "@/components/text-field";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { ExampleChoice } from "./example-choice";
@@ -67,6 +68,7 @@ export default async function BuildingBlocksPage() {
         <Card title="Inputs" className="sm:col-span-2">
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
+          <TextAreaField label="Several lines" defaultValue={"1 Fern Way\n10115 Berlin"} />
           <NewPasswordField label="New password" />
           <SelectField label="Select">
             <option>First option</option>

@@ -96,6 +96,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
     main.getByRole("link", { name: "Dashboard" }),
     main.getByRole("link", { name: "Staff" }),
     main.getByRole("link", { name: "Activity Log" }),
+    main.getByRole("link", { name: "Store Settings" }),
     modeButton,
     page.getByRole("button", { name: person.name }),
     tabs.getByRole("link", { name: "Overview" }),

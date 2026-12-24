@@ -14,6 +14,7 @@ import { NotAllowedError } from "@/operations/permissions";
 import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
 import { changeRole, deactivate, listStaff, reactivate } from "@/operations/staff";
+import { changeStoreSettings, getStoreSettings } from "@/operations/store-settings";
 import { activity } from "@/server/db/schema";
 import { test } from "../support/operations";
 import { join, readToken, setUpFernway } from "../support/store";
@@ -68,6 +69,68 @@ test("a new look for new staff is recorded, unless it is the look they already h
   ]);
 });
 
+test("each changed setting is recorded with what it was before", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+
+  await changeStoreSettings(dependencies, ada, {
+    name: "Fernway Home",
+    email: "hello@fernway.test",
+    phone: "555 0100",
+    taxRate: "8.875",
+    shippingFee: "4.9",
+    lowStockThreshold: "12",
+  });
+  expect(await readLog(dependencies, ada)).toEqual([
+    "Ada Park: Changed the low-stock threshold from 5 to 12",
+    "Ada Park: Changed the shipping fee from $0.00 to $4.90",
+    "Ada Park: Changed the tax rate from 0% to 8.875%",
+    "Ada Park: Set the Store's phone number to 555 0100",
+    "Ada Park: Set the Store's email address to hello@fernway.test",
+    "Ada Park: Changed the Store's name from Fernway to Fernway Home",
+  ]);
+
+  await changeStoreSettings(dependencies, ada, {
+    phone: "",
+    address: "1 Fern Way",
+    currency: "EUR",
+    timeZone: "America/New_York",
+    // The same as before, so there is nothing to record.
+    taxRate: "8.875",
+    shippingFee: "5",
+    salesTarget: "25000",
+  });
+  const latest = (await readLog(dependencies, ada)).slice(0, -6);
+  expect(latest).toEqual([
+    "Ada Park: Changed the Sales Target from $10,000.00 to €25,000.00",
+    "Ada Park: Changed the shipping fee from $4.90 to €5.00",
+    "Ada Park: Changed the time zone from UTC to America/New York",
+    "Ada Park: Changed the currency from USD to EUR",
+    "Ada Park: Set the Store's address to 1 Fern Way",
+    "Ada Park: Removed the Store's phone number, which was 555 0100",
+  ]);
+});
+
+test("a new currency is one change, though amounts are then shown in it", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+
+  await changeStoreSettings(dependencies, ada, { currency: "GBP" });
+
+  expect(await readLog(dependencies, ada)).toEqual([
+    "Ada Park: Changed the currency from USD to GBP",
+  ]);
+});
+
+test("saving Store Settings without changing any records nothing", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+
+  await changeStoreSettings(dependencies, ada, { name: "Fernway", phone: "", currency: "USD" });
+  await changeStoreSettings(dependencies, ada, {});
+
+  expect(await readLog(dependencies, ada)).toEqual([]);
+});
+
 test("a change that cannot be recorded is not made", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);
   const cleo = await join(dependencies, ada, "support");
@@ -79,6 +142,7 @@ test("a change that cannot be recorded is not made", async ({ dependencies }) =>
     staff: await listStaff(dependencies, ada),
     invitations: await listInvitations(dependencies, ada),
     look: await getDefaultAppearance(dependencies, ada),
+    settings: await getStoreSettings(dependencies, ada),
     log: await readLog(dependencies, ada),
   });
   const before = await readAll();
@@ -92,6 +156,7 @@ test("a change that cannot be recorded is not made", async ({ dependencies }) =>
     () => revokeInvitation(dependencies, nobody, invitationId),
     () => resendInvitation(dependencies, nobody, invitationId),
     () => changeDefaultAppearance(dependencies, nobody, { preset: "rose", radius: "square" }),
+    () => changeStoreSettings(dependencies, nobody, { taxRate: "20" }),
   ]) {
     await expect(attempt()).rejects.toThrow();
   }
@@ -112,6 +177,7 @@ test("whoever loses their access or Role while making a change does not get to f
     staff: await listStaff(dependencies, ada),
     invitations: await listInvitations(dependencies, ada),
     look: await getDefaultAppearance(dependencies, ada),
+    settings: await getStoreSettings(dependencies, ada),
     log: await readLog(dependencies, ada),
     emails: dependencies.email.messages.length,
   });
@@ -131,6 +197,7 @@ test("whoever loses their access or Role while making a change does not get to f
       () => resendInvitation(dependencies, bo, invitationId),
       () => revokeInvitation(dependencies, bo, invitationId),
       () => changeDefaultAppearance(dependencies, bo, { preset: "rose", radius: "square" }),
+      () => changeStoreSettings(dependencies, bo, { taxRate: "20" }),
     ]) {
       // Reactivating someone who is not Deactivated changes nothing, so there is nothing to refuse.
       const outcome = await attempt().catch((error: unknown) => error);
@@ -176,6 +243,27 @@ test("the Activity Log can be narrowed by Staff Member and by day", async ({ dep
   expect(await found({ from: "2026-04-03", to: "2026-04-03" })).toEqual(["third"]);
   expect(await found({ from: "2026-04-01", staffMemberId: cleo.id })).toEqual(["second"]);
   expect(await found({ from: "2026-04-05" })).toEqual([]);
+});
+
+test("a day of the Activity Log begins and ends in the Store's time zone", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  await changeStoreSettings(dependencies, ada, { timeZone: "America/New_York" });
+  const inviteAt = async (moment: string, name: string) => {
+    dependencies.clock.set(new Date(moment));
+    const email = `${name}@fernway.test`;
+    await inviteStaffMember(dependencies, ada, { email, role: "support" });
+  };
+  // Clocks there go from 5 to 4 hours behind UTC on 8 March 2026, which so lasts 23 hours.
+  await inviteAt("2026-03-08T04:59:59Z", "before");
+  await inviteAt("2026-03-08T05:00:00Z", "first");
+  await inviteAt("2026-03-09T03:59:59Z", "last");
+  await inviteAt("2026-03-09T04:00:00Z", "after");
+
+  const log = await readLog(dependencies, ada, { from: "2026-03-08", to: "2026-03-08" });
+
+  expect(log.map((entry) => /Invited (\w+)@/.exec(entry)?.[1])).toEqual(["last", "first"]);
 });
 
 test("the Activity Log can be narrowed to anyone, also once they are Deactivated", async ({

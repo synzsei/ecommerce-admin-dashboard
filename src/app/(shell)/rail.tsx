@@ -1,7 +1,8 @@
 "use client";
 
-import { LayoutGrid, ScrollText, UsersRound, type LucideIcon } from "lucide-react";
+import { LayoutGrid, ScrollText, Settings, UsersRound, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { StoreLogo } from "@/components/store-logo";
 import { isAllowed, type Permission } from "@/operations/permissions";
 import type { StaffMember } from "@/operations/staff-member";
 import { ModeMenu } from "./mode-menu";
@@ -18,12 +19,13 @@ const pages: RailPage[] = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/staff", label: "Staff", icon: UsersRound, permission: "staff:manage" },
   { href: "/activity", label: "Activity Log", icon: ScrollText, permission: "activity:view" },
+  { href: "/settings", label: "Store Settings", icon: Settings, permission: "settings:manage" },
 ];
 
-type RailProps = { storeName: string; actor: StaffMember };
+type RailProps = { store: { name: string; logo: string | null }; actor: StaffMember };
 
 /** The dark icon rail, which becomes a bottom bar on phones. */
-export function Rail({ storeName, actor }: RailProps) {
+export function Rail({ store, actor }: RailProps) {
   const pathname = usePathname();
   const allowedPages = pages.filter(
     ({ permission }) => !permission || isAllowed(actor, permission),
@@ -35,7 +37,7 @@ export function Rail({ storeName, actor }: RailProps) {
         aria-hidden
         className="hidden size-12 items-center justify-center font-display text-3xl font-semibold text-primary md:flex"
       >
-        {Array.from(storeName)[0]}
+        {store.logo ? <StoreLogo logo={store.logo} /> : Array.from(store.name)[0]}
       </span>
       <nav aria-label="Main" className="flex-1">
         <ul className="flex gap-1 md:flex-col">
