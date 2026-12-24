@@ -14,7 +14,7 @@ export const findActingStaffMember = cache(async (): Promise<StaffMember | null>
   return { id, name, email, role };
 });
 
-/** For every page but sign-in: who is acting, or off to sign-in. */
+/** For every page in the dashboard's shell, and what it calls: who is acting, or off to sign-in. */
 export async function requireActingStaffMember() {
   return (await findActingStaffMember()) ?? redirect("/sign-in");
 }

@@ -34,3 +34,13 @@ export function createImageStorage() {
     },
   } satisfies ImageStorage & Record<string, unknown>;
 }
+
+/** Every stand-in. Only the database is real. */
+export function createStandIns() {
+  return {
+    clock: createClock(),
+    email: createInbox(),
+    images: createImageStorage(),
+    addressOf: (path: string) => `https://dashboard.test${path}`,
+  };
+}

@@ -2,18 +2,11 @@ import type { Metadata } from "next";
 import { UserRound } from "lucide-react";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
-import type { StaffMember } from "@/operations/staff-member";
+import { roleNames } from "@/operations/roles";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { DashboardTabs } from "../dashboard-tabs";
 
 export const metadata: Metadata = { title: "Your profile" };
-
-const roleNames: Record<StaffMember["role"], string> = {
-  owner: "Owner",
-  admin: "Admin",
-  manager: "Manager",
-  support: "Support",
-};
 
 export default async function ProfilePage() {
   const actor = await requireActingStaffMember();

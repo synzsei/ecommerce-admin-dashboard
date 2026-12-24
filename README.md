@@ -40,18 +40,23 @@ You need Node.js 22.12 or later, [pnpm](https://pnpm.io) and Docker.
    pnpm dev
    ```
 
-There is no sign-up page: the setup script creates the first Owner.
+There is no sign-up page: the setup script creates the first Owner, and everyone else needs an
+Invitation from the Staff page. Locally, emails are written to the terminal that runs `pnpm dev`, so
+follow the link from there.
 
 To run the setup script without questions, give it `STORE_NAME`, `OWNER_NAME`, `OWNER_EMAIL` and
 `OWNER_PASSWORD` as environment variables.
 
 ## Settings
 
-| Name                 | What it is                                                         |
-| -------------------- | ------------------------------------------------------------------ |
-| `DATABASE_URL`       | The Postgres database                                              |
-| `BETTER_AUTH_SECRET` | Signs session cookies; at least 32 random characters               |
-| `BETTER_AUTH_URL`    | The address the app is reached at, such as `http://localhost:3000` |
+| Name                 | What it is                                                                                                    |
+| -------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | The Postgres database                                                                                         |
+| `BETTER_AUTH_SECRET` | Signs session cookies; at least 32 random characters                                                          |
+| `BETTER_AUTH_URL`    | The address the app is reached at, such as `http://localhost:3000`. Links in emails start with it             |
+| `EMAIL_DELIVERY`     | `log` writes emails to the terminal, links included; `resend` sends them through [Resend](https://resend.com) |
+| `RESEND_API_KEY`     | Only for `resend`: a key that may send emails                                                                 |
+| `EMAIL_FROM`         | Only for `resend`: the sender, at a domain verified with Resend                                               |
 
 ## Tests and checks
 
@@ -79,12 +84,18 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
-  business rules live here. Only setting up the Store has no acting Staff Member. What each Role may
-  do is listed in `permissions.ts`; operations ask for a permission, never for a Role.
+  business rules live here. Only setting up the Store and following an Invitation have no acting
+  Staff Member. An operation throws `RefusedError` when a rule forbids the change, with a message
+  that pages may show.
   Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
   call them.
+- `src/operations/permissions.ts`: what each Role may do, for the whole product. Operations ask for a
+  permission, never for a Role, and the Roles page is drawn from the same list. Some permissions are
+  for features still to come; use those when building them.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
-  rail, which is a bottom bar on phones.
+  rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
+  hides it from everyone else, and shows them `NotAllowed` if they open it directly.
+  Server Actions make changes through `attempt`, which turns a refusal into words for the form.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.
@@ -93,7 +104,7 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values. The server
   puts the Staff Member's Theme Preset, Corner Radius and mode on the `html` element, and everything
   follows from there.
-- `src/server`: the database, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
+- `src/server`: the database, email, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
   and the real dependencies that operations run with.
 - `src/app/api/auth`: the one HTTP endpoint. Signing in and out goes through Better Auth here, rather
   than through Server Actions, so that its limit on repeated attempts applies. Anything else Better

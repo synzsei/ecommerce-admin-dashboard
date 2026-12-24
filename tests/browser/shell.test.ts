@@ -94,6 +94,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
   for (const stop of [
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
+    main.getByRole("link", { name: "Staff" }),
     modeButton,
     page.getByRole("button", { name: person.name }),
     tabs.getByRole("link", { name: "Overview" }),
@@ -146,9 +147,11 @@ test.describe("on a phone 360 px wide", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test("nothing scrolls sideways", async ({ page }) => {
-    await page.goto("/sign-in");
-    expect(await sidewaysScroll(page)).toBe(0);
+  test("nothing scrolls sideways", async ({ page, invite }) => {
+    for (const path of ["/sign-in", (await invite("support")).path, "/invitation/made-up"]) {
+      await page.goto(path);
+      expect(await sidewaysScroll(page), path).toBe(0);
+    }
 
     await arriveAsOwner(page);
     for (const path of pagePaths) {
