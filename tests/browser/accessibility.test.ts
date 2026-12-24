@@ -120,6 +120,24 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("a Product's page is accessible, also when deleting it", async ({
+      page,
+      addStaff,
+      addProducts,
+    }) => {
+      const word = await addProducts(1);
+      await arriveAs(page, await addStaff());
+      await page.goto(`/products?search=${word}`);
+      await expectAccessible(page);
+      await page.getByRole("link", { name: `${word} 01` }).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${word} 01`);
+      await expectAccessible(page);
+
+      await page.getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();

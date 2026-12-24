@@ -84,7 +84,7 @@ test("a copied link opens the same view, and going back the previous one", async
   await arriveAs(page, await addStaff());
   await page.goto("/categories");
 
-  await page.getByLabel("Products").selectOption("Without Products");
+  await page.getByRole("combobox", { name: "Products" }).selectOption("Without Products");
   await search(page, word);
   await expect(status(page)).toHaveText("1 to 25 of 27 Categories, sorted by Name, ascending");
   await header(page, "Name").getByRole("link").click();
@@ -100,7 +100,7 @@ test("a copied link opens the same view, and going back the previous one", async
   await expect(status(colleague)).toHaveText(lastPage);
   await expect(names(colleague)).toHaveText([`${word} 02`, `${word} 01`]);
   await expect(colleague.getByLabel("Search by name")).toHaveValue(word);
-  await expect(colleague.getByLabel("Products")).toHaveValue("nothing");
+  await expect(colleague.getByRole("combobox", { name: "Products" })).toHaveValue("nothing");
   await expect(header(colleague, "Name")).toHaveAttribute("aria-sort", "descending");
 
   await page.goBack();
@@ -110,7 +110,7 @@ test("a copied link opens the same view, and going back the previous one", async
   await page.goBack();
   await expect(page).toHaveURL("/categories");
   await expect(page.getByLabel("Search by name")).toHaveValue("");
-  await expect(page.getByLabel("Products")).toHaveValue("");
+  await expect(page.getByRole("combobox", { name: "Products" })).toHaveValue("");
 });
 
 test("the table works by keyboard, and says how it is sorted", async ({

@@ -17,16 +17,19 @@ function RailTip({ children }: { children: string }) {
   );
 }
 
-type RailLinkProps = { href: string; label: string; isOpen: boolean; children: React.ReactNode };
+/** Whether the open page is the one that something in the rail leads to, or one that belongs to it. */
+export type Current = "page" | "true" | undefined;
+
+type RailLinkProps = { href: string; label: string; current: Current; children: React.ReactNode };
 
 /** An icon in the rail that leads to a page. */
-export function RailLink({ href, label, isOpen, children }: RailLinkProps) {
+export function RailLink({ href, label, current, children }: RailLinkProps) {
   return (
     <Link
       href={href}
       aria-label={label}
-      aria-current={isOpen ? "page" : undefined}
-      className={clsx(itemStyle, isOpen && "surface-primary")}
+      aria-current={current}
+      className={clsx(itemStyle, current && "surface-primary")}
     >
       {children}
       <RailTip>{label}</RailTip>
@@ -34,12 +37,21 @@ export function RailLink({ href, label, isOpen, children }: RailLinkProps) {
   );
 }
 
-type RailButtonProps = Omit<React.ComponentProps<"button">, "className"> & { label: string };
+type RailButtonProps = Omit<React.ComponentProps<"button">, "className"> & {
+  label: string;
+  /** Whether the open page is one that its menu leads to. */
+  isOpen?: boolean;
+};
 
 /** An icon in the rail that opens a menu. */
-export function RailButton({ label, children, ...props }: RailButtonProps) {
+export function RailButton({ label, isOpen, children, ...props }: RailButtonProps) {
   return (
-    <button type="button" aria-label={label} className={itemStyle} {...props}>
+    <button
+      type="button"
+      aria-label={label}
+      className={clsx(itemStyle, isOpen && "surface-primary")}
+      {...props}
+    >
       {children}
       <RailTip>{label}</RailTip>
     </button>

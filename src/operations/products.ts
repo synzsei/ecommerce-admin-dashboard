@@ -266,11 +266,10 @@ export async function archiveProducts(
 /** Deletes a Product for good, which only works if it was never ordered. */
 export async function deleteProduct(dependencies: Dependencies, actor: StaffMember, id: string) {
   await changeProducts(dependencies, actor, async (tx) => {
-    const { name, isOrdered } = await lockProduct(tx, id);
+    const { name, status, isOrdered } = await lockProduct(tx, id);
     if (isOrdered) {
-      throw new RefusedError(
-        `${name} has been ordered, so it cannot be deleted. Archive it instead.`,
-      );
+      const advice = status === "archived" ? "It is archived already." : "Archive it instead.";
+      throw new RefusedError(`${name} has been ordered, so it cannot be deleted. ${advice}`);
     }
     await tx.delete(product).where(eq(product.id, id));
     return [{ kind: "product-deleted", name }];

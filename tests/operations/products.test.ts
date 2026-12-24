@@ -525,6 +525,7 @@ test("a Product that was ordered cannot be deleted, but can be archived", async 
   expect(await listActivity(dependencies, ada)).toEqual(log);
   await archiveProducts(dependencies, ada, [id]);
   expect(await getProduct(dependencies, ada, id)).toMatchObject({ status: "archived" });
+  await expect(deleteProduct(dependencies, ada, id)).rejects.toThrow("It is archived already.");
 });
 
 test("a Product that is ordered just as it is deleted keeps it or is gone", async ({

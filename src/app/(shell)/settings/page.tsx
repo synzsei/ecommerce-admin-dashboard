@@ -1,5 +1,6 @@
 import { Settings, Store } from "lucide-react";
 import type { Metadata } from "next";
+import { EditForm } from "@/app/edit-form";
 import { ImageForm } from "@/app/image-form";
 import { BentoGrid, Card } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
@@ -14,8 +15,7 @@ import { describeTimeZone, formatMoment, timeZones } from "@/operations/time-zon
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
-import { changeLogo, removeLogo } from "./actions";
-import { SettingsForm } from "./settings-form";
+import { changeLogo, changeStoreSettings, removeLogo } from "./actions";
 
 export const metadata: Metadata = { title: "Store Settings" };
 
@@ -47,12 +47,12 @@ export default async function StoreSettingsPage() {
       </PageHeadline>
       <BentoGrid>
         <Card title="Name and contact details" className="sm:col-span-2 lg:row-span-2">
-          <SettingsForm what="name and contact details" saved={contact}>
+          <EditForm what="name and contact details" saved={contact} onSave={changeStoreSettings}>
             <TextField label="Store name" name="name" required defaultValue={contact.name} />
             <TextField label="Email" name="email" type="email" defaultValue={contact.email} />
             <TextField label="Phone" name="phone" type="tel" defaultValue={contact.phone} />
             <TextAreaField label="Address" name="address" defaultValue={contact.address} />
-          </SettingsForm>
+          </EditForm>
         </Card>
         <Card title="Logo" className="sm:col-span-2">
           <ImageForm
@@ -69,7 +69,11 @@ export default async function StoreSettingsPage() {
           <p className="text-muted-foreground">
             A new currency does not convert anything: $5.00 becomes €5.00.
           </p>
-          <SettingsForm what="currency and time zone" saved={{ currency, timeZone }}>
+          <EditForm
+            what="currency and time zone"
+            saved={{ currency, timeZone }}
+            onSave={changeStoreSettings}
+          >
             <SelectField label="Currency" name="currency" defaultValue={currency}>
               {currencies.map((code) => (
                 <option key={code} value={code}>
@@ -87,10 +91,10 @@ export default async function StoreSettingsPage() {
             <p className="text-muted-foreground">
               For the Store it is now {formatMoment(dependencies.clock.now(), timeZone)}.
             </p>
-          </SettingsForm>
+          </EditForm>
         </Card>
         <Card title="Sales and stock" className="sm:col-span-2 lg:col-span-4">
-          <SettingsForm what="sales and stock settings" saved={sales}>
+          <EditForm what="sales and stock settings" saved={sales} onSave={changeStoreSettings}>
             <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <TextField
                 label="Tax rate (%)"
@@ -121,7 +125,7 @@ export default async function StoreSettingsPage() {
                 defaultValue={sales.salesTarget}
               />
             </div>
-          </SettingsForm>
+          </EditForm>
         </Card>
       </BentoGrid>
     </>

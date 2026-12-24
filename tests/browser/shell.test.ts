@@ -94,6 +94,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
   for (const stop of [
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
+    main.getByRole("link", { name: "Products" }),
     main.getByRole("link", { name: "Categories" }),
     main.getByRole("link", { name: "Staff" }),
     main.getByRole("link", { name: "Activity Log" }),
@@ -150,7 +151,8 @@ test.describe("on a phone 360 px wide", () => {
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
 
-  test("nothing scrolls sideways", async ({ page, addStaff, askForReset, invite }) => {
+  test("nothing scrolls sideways", async ({ page, addStaff, addProducts, askForReset, invite }) => {
+    test.slow();
     for (const path of [
       "/sign-in",
       (await invite("support")).path,
@@ -169,6 +171,12 @@ test.describe("on a phone 360 px wide", () => {
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await sidewaysScroll(page), path).toBe(0);
     }
+    const word = await addProducts(1);
+    await page.goto(`/products?search=${word}`);
+    expect(await sidewaysScroll(page), "a list of Products").toBe(0);
+    await page.getByRole("link", { name: `${word} 01` }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${word} 01`);
+    expect(await sidewaysScroll(page), "a Product").toBe(0);
   });
 
   test("the rail is a bottom bar and the grid a single column", async ({ page }) => {
@@ -179,7 +187,11 @@ test.describe("on a phone 360 px wide", () => {
     expect(bar.y).toBeGreaterThan(600);
 
     // Side by side within the bar, each large enough to touch.
-    const icons = await page.getByRole("banner").locator("a, button").all();
+    const icons = await page
+      .getByRole("banner")
+      .locator("a, button")
+      .filter({ visible: true })
+      .all();
     let end = bar.x;
     for (const icon of icons) {
       const box = (await icon.boundingBox())!;
@@ -196,5 +208,28 @@ test.describe("on a phone 360 px wide", () => {
 
     await page.getByRole("button", { name: "Ada Park" }).click();
     await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeInViewport({ ratio: 1 });
+  });
+
+  test("pages that do not fit into the bottom bar are in its menu", async ({ page, addStaff }) => {
+    await arriveAs(page, await addStaff());
+    const main = page.getByRole("navigation", { name: "Main" });
+    await expect(main.getByRole("link")).toHaveCount(4);
+
+    await main.getByRole("button", { name: "More pages" }).click();
+    await page.getByRole("menuitem", { name: "Activity Log" }).click();
+
+    await expect(page).toHaveURL("/activity");
+    await main.getByRole("button", { name: "More pages" }).click();
+    await expect(page.getByRole("menuitem", { name: "Activity Log" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await page.keyboard.press("Escape");
+
+    // Everything that Support may open fits.
+    await page.context().clearCookies();
+    await arriveAs(page, await addStaff({ role: "support" }));
+    await expect(main.getByRole("link")).toHaveCount(3);
+    await expect(main.getByRole("button")).toHaveCount(0);
   });
 });

@@ -9,15 +9,20 @@ type MakeChangeOptions = {
    * that would disappear with what it was about, and with it why the change was refused.
    */
   refreshesAfterRefusal?: boolean;
+  /**
+   * Not for a change after which the page has nothing to show, because what it was about is gone.
+   * The browser then has to open another one.
+   */
+  refreshesAfterSuccess?: boolean;
 };
 
 /** Makes a change for a Server Action as whoever is signed in, and refreshes the page. */
 export async function makeChange(
   change: (actor: StaffMember) => Promise<void>,
-  { refreshesAfterRefusal = true }: MakeChangeOptions = {},
+  { refreshesAfterRefusal = true, refreshesAfterSuccess = true }: MakeChangeOptions = {},
 ) {
   const actor = await requireActingStaffMember();
   const outcome = await attempt(() => change(actor));
-  if (!outcome.problem || refreshesAfterRefusal) refresh();
+  if (outcome.problem ? refreshesAfterRefusal : refreshesAfterSuccess) refresh();
   return outcome;
 }

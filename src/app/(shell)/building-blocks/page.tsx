@@ -6,6 +6,7 @@ import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
+import { Checkbox } from "@/components/checkbox";
 import { DataTable } from "@/components/data-table";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
@@ -119,6 +120,10 @@ export default async function BuildingBlocksPage() {
             <option>Second option</option>
           </SelectField>
           <ExampleChoice />
+          <p className="flex gap-3">
+            <Checkbox label="Empty checkbox" /> <Checkbox label="Checked" defaultChecked />{" "}
+            Checkboxes
+          </p>
         </Card>
         <Card title="Figure" className="sm:col-span-2">
           <CardFigure>What the card says</CardFigure>
@@ -139,6 +144,9 @@ export default async function BuildingBlocksPage() {
             </span>
             <span className="text-error">
               <StatusDot tone="error" /> Error
+            </span>
+            <span>
+              <StatusDot tone="neutral" /> Neither
             </span>
           </p>
         </Card>

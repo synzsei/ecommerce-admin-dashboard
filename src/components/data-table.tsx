@@ -32,6 +32,8 @@ type DataTableProps<Row extends { id: string }, View extends AnyView = AnyView> 
   filters?: TableFilter<Exclude<keyof View & string, keyof AnyView>>[];
   /** The first one names the row, and heads its card on phones. */
   columns: Column<Row, View["sort"]>[];
+  /** What can be done to several rows at once. The rows bring their own way to be selected. */
+  bulkActions?: React.ReactNode;
   /** What to say below "None yet" when there are no rows at all. */
   empty: string;
 };
@@ -90,7 +92,7 @@ function describeResults<Row extends { id: string }, View extends AnyView>(
 async function Results<Row extends { id: string }, View extends AnyView>(
   props: DataTableProps<Row, View>,
 ) {
-  const { names, listView, columns, empty } = props;
+  const { names, listView, columns, bulkActions, empty } = props;
   const list = await props.list;
   const { rows, total, page, pageCount } = list;
 
@@ -109,6 +111,7 @@ async function Results<Row extends { id: string }, View extends AnyView>(
         )}
       </div>
       <TableRows>
+        {total > 0 && bulkActions}
         {total === 0 ? (
           <p className="rounded-menu bg-muted px-5 py-8 text-center">
             {listView.isNarrowed ? "Try other words or filters, or show everything." : empty}
