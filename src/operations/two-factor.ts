@@ -15,7 +15,7 @@ import { staffMember, twoFactor } from "@/server/db/schema";
  * what is stored here is in its format.
  */
 
-const BACKUP_CODES = 10;
+const BACKUP_CODE_COUNT = 10;
 
 const setupInput = z.object({
   /** From startTwoFactorSetup. */
@@ -54,7 +54,7 @@ export async function startTwoFactorSetup({ db }: Dependencies, actor: StaffMemb
 }
 
 async function createBackupCodes(encrypt: Dependencies["encrypt"]) {
-  const backupCodes = Array.from({ length: BACKUP_CODES }, () => {
+  const backupCodes = Array.from({ length: BACKUP_CODE_COUNT }, () => {
     const code = randomBytes(5).toString("hex");
     return `${code.slice(0, 5)}-${code.slice(5)}`;
   });

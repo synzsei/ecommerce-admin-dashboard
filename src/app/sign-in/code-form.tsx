@@ -21,7 +21,10 @@ export function CodeForm({ onStartOver }: { onStartOver: (problem: string) => vo
       : await authClient.twoFactor.verifyBackupCode({ code });
     if (error) {
       const startOver = describeStartOver(error);
-      if (startOver) onStartOver(startOver);
+      if (startOver) {
+        onStartOver(startOver);
+        return;
+      }
       return describeProblem(error, "That code is not right.");
     }
     router.replace("/");

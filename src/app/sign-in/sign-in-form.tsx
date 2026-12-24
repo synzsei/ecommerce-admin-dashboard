@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { CodeForm } from "./code-form";
-import { PasswordForm } from "./password-form";
+import { PasswordForm, type Attempt } from "./password-form";
 
 /** Asks for the password, and then for a code from whoever turned on two-factor sign-in. */
 export function SignInForm() {
-  const [start, setStart] = useState<{ email: string; problem?: string }>({ email: "" });
+  const [start, setStart] = useState<Attempt>({ email: "" });
   const [isCodeNeeded, setIsCodeNeeded] = useState(false);
 
   if (!isCodeNeeded) {

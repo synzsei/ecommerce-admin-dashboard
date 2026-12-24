@@ -1,5 +1,6 @@
 import { setTimeout } from "node:timers/promises";
 import { APIError } from "better-auth/api";
+import { sql } from "drizzle-orm";
 import { afterEach, expect, vi } from "vitest";
 import type { Dependencies } from "@/operations/dependencies";
 import { changePassword } from "@/operations/own-password";
@@ -19,7 +20,7 @@ import { test } from "../support/operations";
 import { owner } from "../support/people";
 import { canSignIn, openBrowser, signIn } from "../support/sign-in";
 import { join, readToken, setUpFernway } from "../support/store";
-import { setTime } from "../support/time";
+import { setTime, type WithClock } from "../support/time";
 
 const { password } = owner;
 const start = new Date("2026-03-10T09:00:00Z");
@@ -27,7 +28,7 @@ const later = (seconds: number) => new Date(start.getTime() + seconds * 1000);
 
 /** Turns two-factor on for this Staff Member at the start. */
 async function turnOn(
-  dependencies: Dependencies & { clock: { set(moment: Date): void } },
+  dependencies: Dependencies & WithClock,
   actor: StaffMember,
   password: string,
 ) {
@@ -36,6 +37,15 @@ async function turnOn(
   const code = readCode(uri, start);
   const { backupCodes } = await turnOnTwoFactor(dependencies, actor, { key, code, password });
   return { uri, backupCodes };
+}
+
+/** Makes the last step of signing in take half a second, so that something else can come before it. */
+async function slowDownSignIn({ db }: Dependencies) {
+  await db.execute(sql`
+    create function wait_a_moment() returns trigger language plpgsql as
+    $$ begin perform pg_sleep(0.5); return new; end $$;
+    create trigger slow before insert on session for each row execute function wait_a_moment();
+  `);
 }
 
 /** A browser in which the password was accepted, and that now asks for a code. */
@@ -332,4 +342,40 @@ test("nobody gets past the old password, whenever they entered it", async ({ dep
     );
     current = next;
   }
+});
+
+test("a sign-in that is under way when two-factor is turned on does not skip the code", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  await slowDownSignIn(dependencies);
+  const browser = openBrowser(dependencies);
+
+  const signingIn = browser.enterPassword(owner);
+  await setTimeout(200);
+  await turnOn(dependencies, ada, password);
+
+  await expect(signingIn).rejects.toThrow(APIError);
+  expect(await browser.findSignedIn()).toBeNull();
+});
+
+test("a code that is being checked while the password changes does not sign in", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const { sessionId } = await signIn(dependencies, owner);
+  const { uri } = await turnOn(dependencies, ada, password);
+  const browser = await openAtCode(dependencies);
+  await slowDownSignIn(dependencies);
+
+  const checking = browser.enterCode(readCode(uri, start));
+  await setTimeout(100);
+  await changePassword(dependencies, ada, {
+    currentPassword: password,
+    newPassword: "a brand new password",
+    sessionId,
+  });
+
+  await expect(checking).rejects.toThrow(APIError);
+  expect(await browser.findSignedIn()).toBeNull();
 });

@@ -32,7 +32,7 @@ function describeTimeSince(milliseconds: number) {
 export default async function ProfilePage() {
   const { actor, sessionId } = await requireSignedIn();
   const dependencies = getDependencies();
-  const [sessions, isTwoFactorOnNow] = await Promise.all([
+  const [sessions, hasTwoFactor] = await Promise.all([
     listSessions(dependencies, actor),
     isTwoFactorOn(dependencies, actor),
   ]);
@@ -73,7 +73,7 @@ export default async function ProfilePage() {
           <PasswordForm email={actor.email} />
         </Card>
         <Card title="Two-factor sign-in" className="sm:col-span-2">
-          <TwoFactorSettings isOn={isTwoFactorOnNow} email={actor.email} />
+          <TwoFactorSettings isOn={hasTwoFactor} email={actor.email} />
         </Card>
         <Card title="Where you are signed in" className="sm:col-span-2 lg:col-span-4">
           <SessionList sessions={rows} />

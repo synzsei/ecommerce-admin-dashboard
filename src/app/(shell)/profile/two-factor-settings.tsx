@@ -87,6 +87,7 @@ export function TwoFactorSettings({ isOn, email }: { isOn: boolean; email: strin
       )}
       {step.name === "setting up" && (
         <>
+          {/* Black on white in every look, unlike all else, because many apps cannot scan the reverse. */}
           <QRCodeSVG
             value={step.uri}
             size={200}
@@ -97,7 +98,7 @@ export function TwoFactorSettings({ isOn, email }: { isOn: boolean; email: strin
             If you cannot scan it, enter this key in the app:{" "}
             <span className="font-mono text-foreground">{step.key.match(/.{4}/g)?.join(" ")}</span>
           </p>
-          <PasswordForm
+          <ConfirmForm
             email={email}
             asksForCode
             submitLabel="Turn on"
@@ -115,7 +116,7 @@ export function TwoFactorSettings({ isOn, email }: { isOn: boolean; email: strin
       {step.name === "making codes" && (
         <>
           <p className="text-muted-foreground">Your old backup codes will stop working.</p>
-          <PasswordForm
+          <ConfirmForm
             email={email}
             submitLabel="Make new backup codes"
             isPending={isPending}
@@ -129,7 +130,7 @@ export function TwoFactorSettings({ isOn, email }: { isOn: boolean; email: strin
       {step.name === "turning off" && (
         <>
           <p className="text-muted-foreground">Signing in will only ask for your password.</p>
-          <PasswordForm
+          <ConfirmForm
             email={email}
             submitLabel="Turn off"
             isPending={isPending}
@@ -160,7 +161,7 @@ export function TwoFactorSettings({ isOn, email }: { isOn: boolean; email: strin
   );
 }
 
-type PasswordFormProps = {
+type ConfirmFormProps = {
   email: string;
   asksForCode?: boolean;
   submitLabel: string;
@@ -170,14 +171,14 @@ type PasswordFormProps = {
 };
 
 /** Every change to two-factor sign-in takes the password, so that an unattended device is not enough. */
-function PasswordForm({
+function ConfirmForm({
   email,
   asksForCode = false,
   submitLabel,
   isPending,
   onSubmit,
   onCancel,
-}: PasswordFormProps) {
+}: ConfirmFormProps) {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
 

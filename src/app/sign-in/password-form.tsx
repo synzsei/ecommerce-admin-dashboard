@@ -7,7 +7,8 @@ import { TextField } from "@/components/text-field";
 import { authClient } from "../auth-client";
 import { describeProblem } from "./problems";
 
-type Attempt = { email: string; problem?: string };
+/** What was entered, and why it did not work. */
+export type Attempt = { email: string; problem?: string };
 
 type PasswordFormProps = {
   /** What is filled in at first, and why someone is back here after entering a code. */
