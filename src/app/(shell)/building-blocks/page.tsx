@@ -1,0 +1,77 @@
+import { Blocks } from "lucide-react";
+import type { Metadata } from "next";
+import { Button, buttonStyle } from "@/components/button";
+import { BentoGrid, Card } from "@/components/card";
+import { IconPill, PageHeadline } from "@/components/page-headline";
+import { SegmentedMeter } from "@/components/segmented-meter";
+import { TabPills } from "@/components/tab-pills";
+import { TextField } from "@/components/text-field";
+import { requireActingStaffMember } from "@/server/acting-staff-member";
+import { ExampleMenu } from "./example-menu";
+
+export const metadata: Metadata = { title: "Building blocks" };
+
+/**
+ * Every block that pages are made of, for whoever builds the next page and for the browser tests
+ * to check in each look. Nothing in the dashboard links here, and the figures are made up.
+ */
+export default async function BuildingBlocksPage() {
+  await requireActingStaffMember();
+
+  return (
+    <>
+      <PageHeadline>
+        Building <IconPill icon={Blocks} /> blocks
+      </PageHeadline>
+      <TabPills
+        label="Example tabs"
+        tabs={[
+          { href: "/building-blocks", label: "Open tab" },
+          { href: "/", label: "Other tab" },
+        ]}
+      />
+      <BentoGrid>
+        <Card title="Meter on a plain card" className="sm:col-span-2">
+          <SegmentedMeter label="Paid Orders shipped" value={18} max={24} valueText="18 of 24" />
+        </Card>
+        <Card title="Meter on a dark card" tone="ink" className="sm:col-span-2">
+          <SegmentedMeter label="Sales Target" value={6200} max={10000} valueText="62%" />
+        </Card>
+        <Card title="Meter on a tinted card" tone="tint" className="sm:col-span-2">
+          <SegmentedMeter label="Nearly done" value={99} max={100} valueText="99 of 100" />
+        </Card>
+        <Card title="Meter on an accent card" tone="primary" className="sm:col-span-2">
+          <SegmentedMeter label="Past its target" value={13} max={10} valueText="130%" />
+          <Button variant="secondary">On an accent card</Button>
+        </Card>
+        <Card title="Buttons and menu" className="sm:col-span-2">
+          <div className="flex flex-wrap gap-2">
+            <Button>Primary</Button>
+            <Button variant="secondary">Secondary</Button>
+            <Button disabled>Disabled</Button>
+            <a href="#content" className={buttonStyle("secondary")}>
+              Link
+            </a>
+            <ExampleMenu />
+          </div>
+        </Card>
+        <Card title="Inputs" className="sm:col-span-2">
+          <TextField label="Empty input" placeholder="With a placeholder" />
+          <TextField label="Filled input" defaultValue="Oak side table" />
+        </Card>
+        <Card title="Status colors" className="sm:col-span-2 lg:col-span-4">
+          <ul className="flex flex-wrap gap-2 font-medium">
+            <li className="rounded-control bg-success-soft px-4 py-2 text-success">Success</li>
+            <li className="rounded-control bg-warning-soft px-4 py-2 text-warning">Warning</li>
+            <li className="rounded-control bg-error-soft px-4 py-2 text-error">Error</li>
+          </ul>
+          <p className="flex flex-wrap gap-4">
+            <span className="text-success">Success</span>
+            <span className="text-warning">Warning</span>
+            <span className="text-error">Error</span>
+          </p>
+        </Card>
+      </BentoGrid>
+    </>
+  );
+}

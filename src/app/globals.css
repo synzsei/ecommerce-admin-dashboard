@@ -1,1 +1,143 @@
 @import "tailwindcss";
+
+/*
+ * The one place where colors and corner sizes are set. Tailwind's own are removed below, so a
+ * class such as bg-stone-100 or rounded-lg does nothing, and ESLint refuses one-off values.
+ * Each color is written once for both modes: light-dark(light, dark).
+ */
+
+/* The Theme Preset: Lime. */
+:root {
+  --background: light-dark(#dde5cd, #181e11);
+  --card: light-dark(#fafcf5, #262e1f);
+  --tint: light-dark(#e6f6b4, #34431a);
+  --primary: light-dark(#c3ee3a, #c8f04a);
+  --primary-foreground: #1b220f;
+}
+
+/* The same in every Theme Preset. */
+:root {
+  --foreground: light-dark(#1b1f16, #f1f4ea);
+  --muted: light-dark(#ebefe2, #343d2a);
+  --muted-foreground: light-dark(#565d4b, #b0b8a3);
+  --popover: light-dark(#ffffff, #2d3625);
+  --border: light-dark(#d3dac5, #465139);
+  /* The edges of inputs, which have to stand out from a card by 3:1. */
+  --input: light-dark(#7c8570, #8a957a);
+  /* The rail and dark cards, dark in both modes. */
+  --ink: light-dark(#1b1f16, #080a05);
+  --ink-foreground: #f1f4ea;
+  --success: light-dark(#046a4e, #6cdcb4);
+  --success-soft: light-dark(#d3f2e6, #0f3a2c);
+  --warning: light-dark(#8a4b00, #ffc46b);
+  --warning-soft: light-dark(#ffe9c7, #45300d);
+  --error: light-dark(#b1202c, #ffaaa3);
+  --error-soft: light-dark(#ffe0de, #4d1b1c);
+  /* The filled segments of a meter: the accent, but only where it stands out from the card. */
+  --meter: light-dark(var(--foreground), var(--primary));
+  /* Keyboard focus. It is drawn around a control, so a surface sets it for what it contains. */
+  --ring: var(--foreground);
+}
+
+/* The Corner Radius: Extra round. Every other corner follows from this one. */
+:root {
+  --corner: 2.25rem;
+}
+
+/* The mode follows the device until the Staff Member chooses one. */
+:root {
+  color-scheme: light dark;
+}
+:root[data-mode="light"] {
+  color-scheme: light;
+}
+:root[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-tint: var(--tint);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-popover: var(--popover);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-meter: var(--meter);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+
+  /* Avatars and status dots use rounded-full instead: they stay round at every Corner Radius. */
+  --radius-card: var(--corner);
+  --radius-control: calc(var(--corner) * 0.85);
+  --radius-menu: calc(var(--corner) * 0.6);
+  /* Sits 0.375rem inside a menu, so the two corners share a center. */
+  --radius-menu-item: max(0rem, calc(var(--corner) * 0.6 - 0.375rem));
+  --radius-segment: calc(var(--corner) * 0.2);
+
+  --font-sans: "Funnel Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Funnel Display Variable", var(--font-sans);
+  --text-headline: clamp(2.25rem, 1.2rem + 4.4vw, 4.75rem);
+  --text-headline--line-height: 1.08;
+  --text-headline--letter-spacing: -0.035em;
+}
+
+@utility surface-ink {
+  background-color: var(--ink);
+  color: var(--ink-foreground);
+  --meter: var(--primary);
+  & > * {
+    --ring: var(--ink-foreground);
+  }
+}
+
+/* The strongest contrast in either mode, for the open one of several choices. */
+@utility surface-inverse {
+  background-color: var(--foreground);
+  color: var(--background);
+}
+
+@utility surface-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  --meter: var(--primary-foreground);
+  & > * {
+    --ring: var(--primary-foreground);
+  }
+}
+
+@layer base {
+  html {
+    /* Keeps what has focus clear of the bottom bar on phones. */
+    scroll-padding-block: 1rem 7rem;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  button:enabled {
+    cursor: pointer;
+  }
+}

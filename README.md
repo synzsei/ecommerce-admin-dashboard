@@ -80,7 +80,13 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
   business rules live here. Only setting up the Store has no acting Staff Member.
-- `src/app`: pages and components. They find out who is acting and call operations.
+- `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
+  rail, which is a bottom bar on phones.
+- `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
+  Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
+  tests check that page in light and dark.
+- `src/app/globals.css`: the only place that sets colors and corner sizes. Tailwind's own, such as
+  `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values.
 - `src/server`: the database, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
   and the real dependencies that operations run with.
 - `src/app/api/auth`: the one HTTP endpoint. Signing in and out goes through Better Auth here, rather
