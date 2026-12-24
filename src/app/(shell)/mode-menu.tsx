@@ -1,10 +1,10 @@
 "use client";
 
 import { Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuTrigger } from "@/components/menu";
-import { MODE_COOKIE, modes, toMode, type Mode } from "../mode";
-import { railItemStyle, RailTip } from "./rail-item";
+import { keepMode } from "../keep-mode";
+import { modes, toMode, type Mode } from "../mode";
+import { RailButton } from "./rail-item";
 
 const label = "Light or dark";
 const choices: Record<Mode, { label: string; icon: LucideIcon }> = {
@@ -13,36 +13,33 @@ const choices: Record<Mode, { label: string; icon: LucideIcon }> = {
   device: { label: "Same as device", icon: Monitor },
 };
 
-/** The longest that browsers keep a cookie: 400 days. */
-const COOKIE_LIFETIME = 400 * 24 * 60 * 60;
-
-function applyMode(mode: Mode) {
-  document.cookie = `${MODE_COOKIE}=${mode}; path=/; max-age=${COOKIE_LIFETIME}; samesite=lax`;
-  // At once, without waiting for the server to draw the page again.
+function draw(mode: Mode) {
   document.documentElement.dataset.mode = mode;
 }
 
 export function ModeMenu({ mode }: { mode: Mode }) {
-  const router = useRouter();
   const ChosenIcon = choices[mode].icon;
+
+  async function choose(choice: Mode) {
+    // At once, without waiting for the server.
+    draw(choice);
+    try {
+      await keepMode(choice);
+    } catch {
+      // It was not kept, so go back to what the next page will show.
+      draw(mode);
+    }
+  }
 
   return (
     <Menu>
       <MenuTrigger>
-        <button type="button" aria-label={label} className={railItemStyle}>
+        <RailButton label={label}>
           <ChosenIcon aria-hidden className="size-5" />
-          <RailTip>{label}</RailTip>
-        </button>
+        </RailButton>
       </MenuTrigger>
       <MenuContent>
-        <MenuRadioGroup
-          label={label}
-          value={mode}
-          onChange={(value) => {
-            applyMode(toMode(value));
-            router.refresh();
-          }}
-        >
+        <MenuRadioGroup label={label} value={mode} onChange={(value) => choose(toMode(value))}>
           {modes.map((value) => {
             const { label, icon: Icon } = choices[value];
             return (

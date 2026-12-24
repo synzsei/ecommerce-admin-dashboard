@@ -4,7 +4,7 @@ import { getDependencies } from "@/server/dependencies";
 import { readMode } from "../read-mode";
 import { Rail } from "./rail";
 
-/** The frame around every page but sign-in. */
+/** The frame around every page of the dashboard. Sign-in and unknown addresses go without it. */
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const actor = await requireActingStaffMember();
   const store = await getStore(getDependencies(), actor);
@@ -13,7 +13,7 @@ export default async function ShellLayout({ children }: { children: React.ReactN
     <>
       <a
         href="#content"
-        className="surface-ink sr-only z-30 rounded-control px-5 py-3 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="surface-ink sr-only z-30 rounded-control focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-5 focus:py-3 md:focus:left-28"
       >
         Skip to content
       </a>

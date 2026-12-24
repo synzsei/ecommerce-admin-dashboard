@@ -2,6 +2,23 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTypescript from "eslint-config-next/typescript";
 
+/** What a color or corner size looks like in a string, when it is not one from globals.css. */
+const oneOffValue = [
+  String.raw`#[0-9a-f]{3,8}\b(?!-)`,
+  String.raw`\b(rgba?|hsla?|hwb|oklch|oklab|lch|lab|color|color-mix)\(`,
+  // Such as bg-[red], but not text-[2rem].
+  String.raw`\b(bg|text|border|outline|ring|shadow|fill|stroke|from|via|to|decoration|accent|caret)-\[[a-z]+\]`,
+  // Such as rounded-[8px], and plain "rounded", which has a size of its own.
+  String.raw`\brounded(-[a-z]+)*-[[(]`,
+  String.raw`(^|[\s:])rounded(?=\s|$)`,
+].join("|");
+
+const oneOffLooks = [
+  `Literal[value=/${oneOffValue}/i]`,
+  `TemplateElement[value.raw=/${oneOffValue}/i]`,
+  "JSXAttribute[name.name='style'] Property[key.name=/color|background|radius|shadow/i]",
+];
+
 export default defineConfig([
   ...nextVitals,
   ...nextTypescript,
@@ -17,11 +34,8 @@ export default defineConfig([
       // Radius changes every page.
       "no-restricted-syntax": [
         "error",
-        ...["Literal[value=PATTERN]", "TemplateElement[value.raw=PATTERN]"].map((selector) => ({
-          selector: selector.replace(
-            "PATTERN",
-            String.raw`/#[0-9a-f]{3,8}\b(?!-)|\b(rgba?|hsla?|hwb|oklch|oklab|lch|lab|color|color-mix)\(|\brounded(-[a-z]+)*-[[(]|\[border-[a-z-]*radius:/i`,
-          ),
+        ...oneOffLooks.map((selector) => ({
+          selector,
           message: "Use a color or corner size from src/app/globals.css.",
         })),
       ],

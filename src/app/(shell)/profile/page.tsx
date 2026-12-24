@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { UserRound } from "lucide-react";
-import { BentoGrid, Card } from "@/components/card";
+import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import type { StaffMember } from "@/operations/staff-member";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
@@ -26,11 +26,11 @@ export default async function ProfilePage() {
       <DashboardTabs />
       <BentoGrid>
         <Card title="Email" className="sm:col-span-2">
-          <p className="mt-auto pt-10 font-display text-3xl wrap-anywhere">{actor.email}</p>
+          <CardFigure>{actor.email}</CardFigure>
           <p className="text-muted-foreground">You sign in with this address.</p>
         </Card>
         <Card title="Role" tone="ink" className="sm:col-span-2">
-          <p className="mt-auto pt-10 font-display text-3xl">{roleNames[actor.role]}</p>
+          <CardFigure>{roleNames[actor.role]}</CardFigure>
           <p>Your Role decides what you can see and change.</p>
         </Card>
       </BentoGrid>

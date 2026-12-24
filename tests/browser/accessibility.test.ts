@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
-import { arriveAsOwner, test } from "../support/visitor";
+import { contrast } from "../support/colors";
+import { arriveAsOwner, pagePaths, test } from "../support/visitor";
 
 /** Checks what is on screen against WCAG 2.2 AA, contrast included. */
 async function expectAccessible(page: Page, { except = [] as string[] } = {}) {
@@ -17,37 +18,21 @@ async function expectAccessible(page: Page, { except = [] as string[] } = {}) {
 }
 
 /** The contrast between the focused element's outline and whatever it is drawn over. */
-function focusContrast(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-    const paint = (color: string) => {
-      canvas.clearRect(0, 0, 1, 1);
-      canvas.fillStyle = color;
-      canvas.fillRect(0, 0, 1, 1);
-      return [...canvas.getImageData(0, 0, 1, 1).data];
-    };
-    const luminance = (color: string) => {
-      const [red, green, blue] = paint(color).map((channel) => {
-        const share = channel / 255;
-        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red! + 0.7152 * green! + 0.0722 * blue!;
-    };
-
+async function focusContrast(page: Page) {
+  const { name, outline, behind } = await page.evaluate(() => {
     const focused = document.activeElement!;
-    let behind = focused.parentElement!;
-    while (paint(getComputedStyle(behind).backgroundColor)[3] !== 255) {
-      behind = behind.parentElement!;
+    let surface = focused.parentElement!;
+    while (getComputedStyle(surface).backgroundColor === "rgba(0, 0, 0, 0)") {
+      surface = surface.parentElement!;
     }
     const { outlineStyle, outlineColor } = getComputedStyle(focused);
-    const [lighter, darker] = [outlineColor, getComputedStyle(behind).backgroundColor]
-      .map(luminance)
-      .sort((a, b) => b - a);
     return {
       name: focused.getAttribute("aria-label") ?? focused.textContent,
-      contrast: outlineStyle === "solid" ? (lighter! + 0.05) / (darker! + 0.05) : 0,
+      outline: outlineStyle === "solid" ? outlineColor : undefined,
+      behind: getComputedStyle(surface).backgroundColor,
     };
   });
+  return { name, contrast: outline ? contrast(outline, behind) : 0 };
 }
 
 for (const colorScheme of ["light", "dark"] as const) {
@@ -68,7 +53,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("every page is accessible", async ({ page }) => {
       await arriveAsOwner(page);
 
-      for (const path of ["/", "/profile", "/building-blocks", "/no-such-page"]) {
+      for (const path of pagePaths) {
         await page.goto(path);
         await expectAccessible(page);
       }
@@ -87,8 +72,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       const stops = await page.locator("a, button:enabled, input").count();
       for (let stop = 0; stop < stops; stop++) {
         await page.keyboard.press("Tab");
-        const { name, contrast } = await focusContrast(page);
-        expect(contrast, `focus on ${name}`).toBeGreaterThan(3);
+        const focus = await focusContrast(page);
+        expect(focus.contrast, `focus on ${focus.name}`).toBeGreaterThan(3);
       }
     });
 
@@ -115,18 +100,4 @@ test("a segmented meter tells screen readers its value", async ({ page }) => {
   await expect(meter).toHaveAttribute("aria-valuenow", "18");
   await expect(meter).toHaveAttribute("aria-valuemax", "24");
   await expect(meter).toHaveAttribute("aria-valuetext", "18 of 24");
-});
-
-test("an unknown address keeps the chosen mode", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
-  await arriveAsOwner(page);
-  const backdrop = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  await page.getByRole("button", { name: "Light or dark" }).click();
-  await page.getByRole("menuitemradio", { name: "Dark" }).click();
-  const chosen = await backdrop();
-
-  await page.goto("/no-such-page");
-
-  await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
-  expect(await backdrop()).toBe(chosen);
 });

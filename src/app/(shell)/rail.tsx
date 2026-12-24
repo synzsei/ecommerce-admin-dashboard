@@ -1,13 +1,11 @@
 "use client";
 
-import clsx from "clsx";
 import { LayoutGrid, type LucideIcon } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { StaffMember } from "@/operations/staff-member";
 import type { Mode } from "../mode";
 import { ModeMenu } from "./mode-menu";
-import { railItemStyle, RailTip } from "./rail-item";
+import { RailLink } from "./rail-item";
 import { StaffMenu } from "./staff-menu";
 
 /** The pages the rail leads to. Add a page here when it exists. */
@@ -31,22 +29,13 @@ export function Rail({ storeName, actor, mode }: RailProps) {
       </span>
       <nav aria-label="Main" className="flex-1">
         <ul className="flex gap-1 md:flex-col">
-          {pages.map(({ href, label, icon: Icon }) => {
-            const isOpen = href === pathname;
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-label={label}
-                  aria-current={isOpen ? "page" : undefined}
-                  className={clsx(railItemStyle, isOpen && "surface-primary")}
-                >
-                  <Icon aria-hidden className="size-5" />
-                  <RailTip>{label}</RailTip>
-                </Link>
-              </li>
-            );
-          })}
+          {pages.map(({ href, label, icon: Icon }) => (
+            <li key={href}>
+              <RailLink href={href} label={label} isOpen={href === pathname}>
+                <Icon aria-hidden className="size-5" />
+              </RailLink>
+            </li>
+          ))}
         </ul>
       </nav>
       <ModeMenu mode={mode} />

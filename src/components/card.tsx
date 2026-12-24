@@ -7,7 +7,7 @@ const tones = {
   ink: "surface-ink",
 };
 
-export type CardTone = keyof typeof tones;
+type CardTone = keyof typeof tones;
 
 /** The grid that cards sit in: one column on phones, four on wide screens. */
 export function BentoGrid({ children }: { children: React.ReactNode }) {
@@ -31,4 +31,9 @@ export function Card({ title, tone = "plain", className, children }: CardProps) 
       {children}
     </section>
   );
+}
+
+/** What a card has to say, set large at its foot. Any explanation goes below it. */
+export function CardFigure({ children }: { children: React.ReactNode }) {
+  return <p className="mt-auto pt-10 font-display text-3xl wrap-anywhere">{children}</p>;
 }

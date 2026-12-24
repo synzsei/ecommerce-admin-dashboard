@@ -8,7 +8,7 @@ import { Avatar } from "@/components/avatar";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuTrigger } from "@/components/menu";
 import type { StaffMember } from "@/operations/staff-member";
 import { authClient } from "../auth-client";
-import { railItemStyle, RailTip } from "./rail-item";
+import { RailButton } from "./rail-item";
 
 /** Who is signed in, and signing out. */
 export function StaffMenu({ actor }: { actor: StaffMember }) {
@@ -31,10 +31,9 @@ export function StaffMenu({ actor }: { actor: StaffMember }) {
     <>
       <Menu>
         <MenuTrigger>
-          <button type="button" aria-label={actor.name} className={railItemStyle}>
+          <RailButton label={actor.name}>
             <Avatar name={actor.name} />
-            <RailTip>{actor.name}</RailTip>
-          </button>
+          </RailButton>
         </MenuTrigger>
         <MenuContent>
           <MenuLabel>

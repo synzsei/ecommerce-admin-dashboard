@@ -23,7 +23,7 @@ export function MenuContent({ children }: { children: React.ReactNode }) {
         align="start"
         sideOffset={12}
         collisionPadding={12}
-        className="z-20 min-w-56 max-w-[calc(100vw-1.5rem)] rounded-menu border border-border bg-popover p-1.5 text-foreground shadow-xl"
+        className="z-20 min-w-56 max-w-[calc(100vw-1.5rem)] rounded-menu border border-border bg-popover p-1.5 text-foreground shadow-menu"
       >
         {children}
       </DropdownMenu.Content>

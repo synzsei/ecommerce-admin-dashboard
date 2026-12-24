@@ -1,7 +1,8 @@
-import { Blocks } from "lucide-react";
+import { Blocks, Palette } from "lucide-react";
 import type { Metadata } from "next";
+import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
-import { BentoGrid, Card } from "@/components/card";
+import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SegmentedMeter } from "@/components/segmented-meter";
 import { TabPills } from "@/components/tab-pills";
@@ -21,7 +22,7 @@ export default async function BuildingBlocksPage() {
   return (
     <>
       <PageHeadline>
-        Building <IconPill icon={Blocks} /> blocks
+        Building <IconPill icon={Blocks} /> blocks <IconPill icon={Palette} tone="inverse" />
       </PageHeadline>
       <TabPills
         label="Example tabs"
@@ -44,8 +45,8 @@ export default async function BuildingBlocksPage() {
           <SegmentedMeter label="Past its target" value={13} max={10} valueText="130%" />
           <Button variant="secondary">On an accent card</Button>
         </Card>
-        <Card title="Buttons and menu" className="sm:col-span-2">
-          <div className="flex flex-wrap gap-2">
+        <Card title="Buttons, menu and avatar" className="sm:col-span-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button>Primary</Button>
             <Button variant="secondary">Secondary</Button>
             <Button disabled>Disabled</Button>
@@ -53,13 +54,18 @@ export default async function BuildingBlocksPage() {
               Link
             </a>
             <ExampleMenu />
+            <Avatar name="Ada Park" />
           </div>
         </Card>
         <Card title="Inputs" className="sm:col-span-2">
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
         </Card>
-        <Card title="Status colors" className="sm:col-span-2 lg:col-span-4">
+        <Card title="Figure" className="sm:col-span-2">
+          <CardFigure>What the card says</CardFigure>
+          <p className="text-muted-foreground">An explanation below it.</p>
+        </Card>
+        <Card title="Status colors" className="sm:col-span-2">
           <ul className="flex flex-wrap gap-2 font-medium">
             <li className="rounded-control bg-success-soft px-4 py-2 text-success">Success</li>
             <li className="rounded-control bg-warning-soft px-4 py-2 text-warning">Warning</li>

@@ -5,7 +5,7 @@ const variants = {
   secondary: "border border-input bg-card text-foreground hover:not-disabled:bg-muted",
 };
 
-export type ButtonVariant = keyof typeof variants;
+type ButtonVariant = keyof typeof variants;
 
 /** The look of a button, for links that should have it too. */
 export function buttonStyle(variant: ButtonVariant = "primary") {

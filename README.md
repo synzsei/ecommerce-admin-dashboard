@@ -85,6 +85,7 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in light and dark.
+  They are written by hand in the manner of shadcn/ui, on Radix and with its names for colors.
 - `src/app/globals.css`: the only place that sets colors and corner sizes. Tailwind's own, such as
   `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values.
 - `src/server`: the database, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))

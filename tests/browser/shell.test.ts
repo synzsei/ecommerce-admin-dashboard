@@ -1,7 +1,8 @@
 import { expect, type Page } from "@playwright/test";
-import { arriveAsOwner, test } from "../support/visitor";
+import { luminance } from "../support/colors";
+import { arriveAsOwner, pagePaths, test } from "../support/visitor";
 
-test("tabs lead from the dashboard to who is signed in, and back", async ({ page }) => {
+test("tabs lead to who is signed in, and the rail back to the dashboard", async ({ page }) => {
   await arriveAsOwner(page);
   const tabs = page.getByRole("navigation", { name: "Dashboard views" });
   await expect(tabs.getByRole("link", { name: "Overview" })).toHaveAttribute(
@@ -28,23 +29,19 @@ test("tabs lead from the dashboard to who is signed in, and back", async ({ page
 });
 
 /** The mode a page is drawn in, judged by whether its text is lighter than its backdrop. */
-function modeOf(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+async function modeOf(page: Page) {
+  const { text, backdrop } = await page.evaluate(() => {
     const { color, backgroundColor } = getComputedStyle(document.body);
-    const [text, backdrop] = [color, backgroundColor].map((paint) => {
-      canvas.fillStyle = paint;
-      canvas.fillRect(0, 0, 1, 1);
-      const [red, green, blue] = canvas.getImageData(0, 0, 1, 1).data;
-      return red! + green! + blue!;
-    });
-    return text! > backdrop! ? "dark" : "light";
+    return { text: color, backdrop: backgroundColor };
   });
+  return luminance(text) > luminance(backdrop) ? "dark" : "light";
 }
 
 async function chooseMode(page: Page, choice: string) {
   await page.getByRole("button", { name: "Light or dark" }).click();
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
   await page.getByRole("menuitemradio", { name: choice }).click();
+  await saved;
 }
 
 test("the mode follows the device until one is chosen, and the choice is kept", async ({
@@ -72,6 +69,17 @@ test("the mode follows the device until one is chosen, and the choice is kept", 
   await chooseMode(page, "Same as device");
   await expect.poll(() => modeOf(page)).toBe("dark");
   await page.reload();
+  expect(await modeOf(page)).toBe("dark");
+});
+
+test("an unknown address keeps the chosen mode", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await arriveAsOwner(page);
+  await chooseMode(page, "Dark");
+
+  await page.goto("/no-such-page");
+
+  await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
   expect(await modeOf(page)).toBe("dark");
 });
 
@@ -117,6 +125,11 @@ test("the keyboard can skip the rail", async ({ page }) => {
   await arriveAsOwner(page);
 
   await page.keyboard.press("Tab");
+  const skip = (await page.getByRole("link", { name: "Skip to content" }).boundingBox())!;
+  const rail = (await page.getByRole("banner").boundingBox())!;
+  expect(skip.height).toBeGreaterThanOrEqual(44);
+  expect(skip.x).toBeGreaterThan(rail.x + rail.width);
+
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
 
@@ -136,7 +149,7 @@ test.describe("on a phone 360 px wide", () => {
     expect(await sidewaysScroll(page)).toBe(0);
 
     await arriveAsOwner(page);
-    for (const path of ["/", "/profile", "/building-blocks", "/no-such-page"]) {
+    for (const path of pagePaths) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       expect(await sidewaysScroll(page), path).toBe(0);

@@ -22,3 +22,6 @@ export async function arriveAsOwner(page: Page) {
   await signIn(page, owner);
   await expect(page).toHaveURL("/");
 }
+
+/** Every kind of page there is to a signed-in Staff Member. Add new ones here. */
+export const pagePaths = ["/", "/profile", "/building-blocks", "/no-such-page"];
