@@ -24,6 +24,9 @@ const blob: ImageStorage = {
     const { url } = await put(`images/${newName(contentType)}`, Buffer.from(bytes), {
       access: "public",
       contentType,
+      // How long copies may outlive a removed image, also those that next/image makes. Shorter would
+      // make it work, and count towards Vercel's limits, more often.
+      cacheControlMaxAge: 24 * 60 * 60,
       abortSignal: AbortSignal.timeout(20_000),
     });
     return { url };

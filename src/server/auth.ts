@@ -1,12 +1,30 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { APIError, createAuthMiddleware } from "better-auth/api";
+import { verifyPassword } from "better-auth/crypto";
+import { eq } from "drizzle-orm";
 import { PASSWORD_LENGTH } from "@/operations/password";
+import { passwordOf } from "@/operations/set-password";
 import type { StaffMember } from "@/operations/staff-member";
 import { getAddress, deploymentAddresses } from "./address";
 import type { Database } from "./db/database";
 import * as schema from "./db/schema";
 import { getDependencies } from "./dependencies";
 import { requireEnv } from "./env";
+
+/**
+ * Checks a password again once its session exists. Without that, whoever signs in with the old
+ * password while it is being changed could get a session just after the others were ended.
+ */
+async function isPasswordOf(db: Database, staffMemberId: string, password: string) {
+  const [found] = await db
+    .select({ hash: schema.account.password })
+    .from(schema.account)
+    .where(passwordOf(staffMemberId))
+    // Waits for a change that is under way.
+    .for("share");
+  return found?.hash ? verifyPassword({ hash: found.hash, password }) : false;
+}
 
 type AuthSettings = { baseURL: string; trustedOrigins?: string[]; secret: string };
 
@@ -21,6 +39,15 @@ export function createAuth(db: Database, settings: AuthSettings) {
       disableSignUp: true,
       minPasswordLength: PASSWORD_LENGTH.min,
       maxPasswordLength: PASSWORD_LENGTH.max,
+    },
+    hooks: {
+      after: createAuthMiddleware(async ({ path, body, context }) => {
+        if (path !== "/sign-in/email" || !context.newSession) return;
+        const { session, user } = context.newSession;
+        if (await isPasswordOf(db, user.id, body.password)) return;
+        await db.delete(schema.session).where(eq(schema.session.id, session.id));
+        throw new APIError("UNAUTHORIZED", { message: "The password was just changed." });
+      }),
     },
     // Records when a session was last used, though not again within these seconds.
     session: { updateAge: 5 * 60 },

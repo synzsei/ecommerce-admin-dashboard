@@ -50,7 +50,7 @@ export const staffMember = pgTable("staff_member", {
   themePreset: themePreset().notNull(),
   cornerRadius: cornerRadius().notNull(),
   mode: mode().notNull().default(initialAppearance.mode),
-  /** Since when this Staff Member is Deactivated, if they are. */
+  /** Since when this Staff Member is Deactivated, if they are. So far only password resets heed it. */
   deactivatedAt: moment(),
   createdAt: moment().notNull(),
   updatedAt: moment().notNull(),
@@ -133,13 +133,17 @@ export const invitation = pgTable(
   ],
 );
 
-/** The one link with which a Staff Member can choose a new password. Using it removes it. */
-export const passwordReset = pgTable("password_reset", {
-  staffMemberId: text()
-    .primaryKey()
-    .references(() => staffMember.id, { onDelete: "cascade" }),
-  /** Only the emailed link holds the token itself, as with Invitations. */
-  tokenHash: text().notNull().unique("password_reset_token_hash_unique"),
-  sentAt: moment().notNull(),
-  expiresAt: moment().notNull(),
-});
+/** A link with which a Staff Member can choose a new password. All of theirs go once they have one. */
+export const passwordReset = pgTable(
+  "password_reset",
+  {
+    /** Only the emailed link holds the token itself, as with Invitations. */
+    tokenHash: text().primaryKey(),
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id, { onDelete: "cascade" }),
+    sentAt: moment().notNull(),
+    expiresAt: moment().notNull(),
+  },
+  (table) => [index().on(table.staffMemberId)],
+);

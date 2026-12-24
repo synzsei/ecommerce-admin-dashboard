@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { expect } from "vitest";
 import { ZodError } from "zod";
 import type { Dependencies } from "@/operations/dependencies";
@@ -117,7 +118,9 @@ test("asking gives the same answer whether or not the email exists", async ({ de
   expect(dependencies.email.messages.map(({ to }) => to)).toEqual([owner.email]);
 });
 
-test("asking again replaces the link, but not within a minute", async ({ dependencies }) => {
+test("asking again sends another link, but only after five minutes, and the first still works", async ({
+  dependencies,
+}) => {
   await setUpFernway(dependencies);
   dependencies.clock.set(new Date("2026-03-10T09:00:00Z"));
   await Promise.all([
@@ -125,17 +128,19 @@ test("asking again replaces the link, but not within a minute", async ({ depende
     requestPasswordReset(dependencies, owner.email),
   ]);
   const first = readToken(dependencies, owner.email);
-
-  dependencies.clock.set(new Date("2026-03-10T09:00:59Z"));
+  dependencies.clock.set(new Date("2026-03-10T09:04:59Z"));
   await requestPasswordReset(dependencies, owner.email);
   expect(dependencies.email.messages).toHaveLength(1);
-  expect(await findPasswordReset(dependencies, first)).toMatchObject({ isOpen: true });
 
-  dependencies.clock.set(new Date("2026-03-10T09:01:00Z"));
+  dependencies.clock.set(new Date("2026-03-10T09:05:00Z"));
   await requestPasswordReset(dependencies, owner.email);
+
   expect(dependencies.email.messages).toHaveLength(2);
-  await expectClosed(dependencies, first, /a newer email may have replaced it/);
-  await resetPassword(dependencies, { token: readToken(dependencies, owner.email), password });
+  const second = readToken(dependencies, owner.email);
+  expect(await findPasswordReset(dependencies, second)).toMatchObject({ isOpen: true });
+  // Otherwise anyone could make someone else's link stop working, by asking again.
+  await resetPassword(dependencies, { token: first, password });
+  await expectClosed(dependencies, second, /not a link we know/);
 });
 
 test("a Deactivated Staff Member cannot reset their way back in", async ({ dependencies }) => {
@@ -169,7 +174,84 @@ test("changing the password makes a link that was sent before stop working", asy
   await expectClosed(dependencies, token, /not a link we know/);
 });
 
-test("a link whose email cannot be sent does not replace the one before", async ({
+test("a link that is still being sent stops working too when the password changes", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const { sessionId } = await signIn(dependencies, owner);
+  const slow = {
+    ...dependencies,
+    email: {
+      async send(message: Parameters<typeof dependencies.email.send>[0]) {
+        await dependencies.email.send(message);
+        await setTimeout(300);
+      },
+    },
+  };
+
+  const asking = requestPasswordReset(slow, owner.email);
+  await expect.poll(() => dependencies.email.messages.length).toBe(1);
+  await changePassword(dependencies, ada, {
+    currentPassword: owner.password,
+    newPassword: password,
+    sessionId,
+  });
+  await asking;
+
+  await expectClosed(dependencies, readToken(dependencies, owner.email), /not a link we know/);
+});
+
+test("a reset and a change of password at the same moment do not get in each other's way", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const { sessionId } = await signIn(dependencies, owner);
+  await requestPasswordReset(dependencies, owner.email);
+  const token = readToken(dependencies, owner.email);
+
+  const outcomes = await Promise.allSettled([
+    changePassword(dependencies, ada, {
+      currentPassword: owner.password,
+      newPassword: "changed to this",
+      sessionId,
+    }),
+    resetPassword(dependencies, { token, password }),
+  ]);
+
+  // Whichever came second finds that the other has made it impossible.
+  const failures = outcomes.flatMap((outcome) =>
+    outcome.status === "rejected" ? [outcome.reason] : [],
+  );
+  expect(failures).toEqual([expect.any(RefusedError)]);
+});
+
+test("nobody stays signed in with the old password, whenever they signed in", async ({
+  dependencies,
+}) => {
+  await setUpFernway(dependencies);
+  let current = owner.password;
+  for (const delay of [0, 20, 40, 60, 80, 100]) {
+    // Each round has to wait out the pause between two emails.
+    dependencies.clock.set(new Date(dependencies.clock.now().getTime() + 5 * 60 * 1000));
+    await requestPasswordReset(dependencies, owner.email);
+    const token = readToken(dependencies, owner.email);
+    const next = `password number ${delay}`;
+
+    const resetting = resetPassword(dependencies, { token, password: next });
+    await setTimeout(delay);
+    const [signingIn] = await Promise.allSettled([
+      signIn(dependencies, { ...owner, password: current }),
+      resetting,
+    ]);
+
+    if (signingIn.status === "fulfilled") {
+      expect(await signingIn.value.findActor(), `after ${delay} ms`).toBeNull();
+    }
+    current = next;
+  }
+});
+
+test("a link whose email cannot be sent leaves the one before working", async ({
   dependencies,
 }) => {
   await setUpFernway(dependencies);

@@ -4,6 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
+import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
@@ -65,6 +66,7 @@ export default async function BuildingBlocksPage() {
         <Card title="Inputs" className="sm:col-span-2">
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
+          <NewPasswordField label="New password" />
           <ExampleChoice />
         </Card>
         <Card title="Figure" className="sm:col-span-2">

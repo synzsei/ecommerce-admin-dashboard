@@ -5,6 +5,7 @@ import { useChange } from "@/app/use-change";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
 import { TextField } from "@/components/text-field";
+import { RESET_LINK_MINUTES } from "@/operations/password";
 import { requestReset } from "./actions";
 
 export function RequestForm() {
@@ -15,7 +16,7 @@ export function RequestForm() {
     event.preventDefault();
     change(
       () => requestReset(email),
-      `If ${email} belongs to a Staff Member, a link is on its way there. It works once, for 1 hour.`,
+      `If ${email} belongs to a Staff Member, a link is on its way there. It works once, for ${RESET_LINK_MINUTES} minutes.`,
     );
   }
 

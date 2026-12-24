@@ -2,7 +2,7 @@ import { verifyPassword } from "better-auth/crypto";
 import { z } from "zod";
 import type { Dependencies } from "./dependencies";
 import { RefusedError } from "./refused-error";
-import { passwordOf, setPassword } from "./set-password";
+import { lockPassword, passwordOf, setPassword } from "./set-password";
 import type { StaffMember } from "./staff-member";
 import { passwordInput } from "./staff-member-input";
 import { account } from "@/server/db/schema";
@@ -23,11 +23,11 @@ export async function changePassword(
   const { currentPassword, newPassword, sessionId } = passwordChange.parse(input);
 
   await db.transaction(async (tx) => {
+    await lockPassword(tx, actor.id);
     const [current] = await tx
       .select({ hash: account.password })
       .from(account)
-      .where(passwordOf(actor.id))
-      .for("update");
+      .where(passwordOf(actor.id));
     if (
       !current?.hash ||
       !(await verifyPassword({ hash: current.hash, password: currentPassword }))

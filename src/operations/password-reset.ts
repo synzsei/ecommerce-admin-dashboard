@@ -1,19 +1,18 @@
-import { and, eq, isNull, lte } from "drizzle-orm";
+import { and, eq, gt, isNull, lte } from "drizzle-orm";
 import { z } from "zod";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { createToken, hashToken } from "./link-token";
+import { RESET_LINK_MINUTES } from "./password";
 import { RefusedError } from "./refused-error";
-import { setPassword } from "./set-password";
-import { passwordInput } from "./staff-member-input";
+import { lockPassword, setPassword } from "./set-password";
+import { emailInput, passwordInput } from "./staff-member-input";
 import type { Database, Transaction } from "@/server/db/database";
 import { passwordReset, staffMember } from "@/server/db/schema";
 
 const MINUTE = 60 * 1000;
-/** How long a link works. */
-const LINK_LIFE = 60 * MINUTE;
-/** How long to wait before sending another, so that nobody can flood someone's inbox. */
-const PAUSE = MINUTE;
+/** How long to wait before sending another link, so that nobody can flood someone's inbox. */
+const PAUSE_MINUTES = 5;
 
 const resetInput = z.object({ token: z.string(), password: passwordInput });
 
@@ -29,32 +28,36 @@ const resetInput = z.object({ token: z.string(), password: passwordInput });
  */
 export async function requestPasswordReset(
   { db, clock, email, addressOf }: Dependencies,
-  address: string,
+  input: string,
 ): Promise<void> {
+  const address = emailInput.safeParse(input);
+  // Without an error, as for any other address that is nobody's.
+  if (!address.success) return;
+
   await db.transaction(async (tx) => {
     const [person] = await tx
       .select({ id: staffMember.id, email: staffMember.email })
       .from(staffMember)
-      .where(
-        and(eq(staffMember.email, address.trim().toLowerCase()), isNull(staffMember.deactivatedAt)),
-      );
+      .where(and(eq(staffMember.email, address.data), isNull(staffMember.deactivatedAt)));
     if (!person) return;
 
-    const { token, tokenHash } = createToken();
+    await lockPassword(tx, person.id);
     const sentAt = clock.now();
-    const link = { tokenHash, sentAt, expiresAt: new Date(sentAt.getTime() + LINK_LIFE) };
-    const replaced = await tx
-      .insert(passwordReset)
-      .values({ staffMemberId: person.id, ...link })
-      .onConflictDoUpdate({
-        target: passwordReset.staffMemberId,
-        set: link,
-        setWhere: lte(passwordReset.sentAt, new Date(sentAt.getTime() - PAUSE)),
-      })
-      .returning({ sentAt: passwordReset.sentAt });
-    if (replaced.length === 0) return;
+    const isTheirs = eq(passwordReset.staffMemberId, person.id);
+    const pauseStart = new Date(sentAt.getTime() - PAUSE_MINUTES * MINUTE);
+    if ((await tx.$count(passwordReset, and(isTheirs, gt(passwordReset.sentAt, pauseStart)))) > 0) {
+      return;
+    }
 
-    // Last, so that an email that cannot be sent leaves the earlier link working.
+    // Earlier links go on working: anyone can ask, and must not be able to make them stop.
+    await tx.delete(passwordReset).where(and(isTheirs, lte(passwordReset.expiresAt, sentAt)));
+    const { token, tokenHash } = createToken();
+    const expiresAt = new Date(sentAt.getTime() + RESET_LINK_MINUTES * MINUTE);
+    await tx
+      .insert(passwordReset)
+      .values({ tokenHash, staffMemberId: person.id, sentAt, expiresAt });
+
+    // Last, so that an email that cannot be sent leaves nothing behind.
     const { name: storeName } = await readStore(tx);
     await email.send({
       to: person.email,
@@ -62,7 +65,7 @@ export async function requestPasswordReset(
       text: [
         `Someone, hopefully you, asked to reset your password for ${storeName}.`,
         `Choose a new one here:\n${addressOf(`/reset-password/${token}`)}`,
-        "The link works once, for 1 hour. If you did not ask for this, ignore it: your password stays as it is.",
+        `The link works once, for ${RESET_LINK_MINUTES} minutes. If you did not ask for this, ignore it: your password stays as it is.`,
       ].join("\n\n"),
     });
   });
@@ -91,12 +94,15 @@ async function findReset(
     return {
       isOpen: false,
       reason:
-        "This is not a link we know. It may have been used already, or a newer email may have replaced it.",
+        "This is not a link we know. It may have been used already, or your password was changed since.",
     };
   }
   const { expiresAt, ...person } = found;
   if (clock.now() >= expiresAt) {
-    return { isOpen: false, reason: "This link has expired. Links like this work for 1 hour." };
+    return {
+      isOpen: false,
+      reason: `This link has expired. Links like this work for ${RESET_LINK_MINUTES} minutes.`,
+    };
   }
   return { isOpen: true, ...person };
 }
@@ -115,8 +121,9 @@ export async function resetPassword(
   const { token, password } = resetInput.parse(input);
 
   await db.transaction(async (tx) => {
+    const [link] = await tx.select().from(passwordReset).where(withToken(token));
     // A simultaneous use of the same link waits here, and then finds that it is gone.
-    await tx.select().from(passwordReset).where(withToken(token)).for("update");
+    if (link) await lockPassword(tx, link.staffMemberId);
     const found = await findReset(tx, { clock }, token);
     if (!found.isOpen) throw new RefusedError(found.reason);
     await setPassword({ db: tx, clock }, { staffMemberId: found.staffMemberId, password });

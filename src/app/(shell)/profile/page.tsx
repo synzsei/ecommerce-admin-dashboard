@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Your profile" };
 const MINUTE = 60 * 1000;
 const inWords = new Intl.RelativeTimeFormat("en", { numeric: "always" });
 
-/** Such as "3 hours ago". Use is recorded every five minutes, so anything shorter is just now. */
+/** Such as "3 hours ago". Less than 10 minutes is just now, because getAuth records use in steps of 5. */
 function describeTimeSince(milliseconds: number) {
   const minutes = Math.floor(milliseconds / MINUTE);
   if (minutes < 10) return "just now";

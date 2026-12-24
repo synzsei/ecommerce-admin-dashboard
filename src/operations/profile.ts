@@ -37,7 +37,8 @@ async function setPhoto({ db, clock, images }: Dependencies, actor: StaffMember,
         .update(staffMember)
         .set({ image: added?.url ?? null, updatedAt: clock.now() })
         .where(isActor);
-      // Last, so that a file that cannot be removed leaves everything as it was.
+      // Last, so that a file that cannot be removed leaves everything as it was, and nobody is told
+      // that their old photo is gone while it is not. They can then try again.
       if (before?.image) await images.remove(before.image);
     });
   } catch (error) {
