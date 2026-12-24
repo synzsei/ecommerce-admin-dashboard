@@ -1,0 +1,94 @@
+import { sql } from "drizzle-orm";
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
+
+const moment = () => timestamp({ withTimezone: true });
+
+/** The one Store of this installation. The check makes a second row impossible (ADR 0002). */
+export const store = pgTable(
+  "store",
+  {
+    id: integer().primaryKey().default(1),
+    name: text().notNull(),
+    createdAt: moment().notNull(),
+  },
+  (table) => [check("store_is_the_only_one", sql`${table.id} = 1`)],
+);
+
+export const role = pgEnum("role", ["owner", "admin", "manager", "support"]);
+
+/*
+ * The tables below belong to Better Auth (ADR 0001), which calls a Staff Member a "user".
+ * Property names must match Better Auth's field names.
+ */
+
+export const staffMember = pgTable("staff_member", {
+  id: text().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean().notNull().default(false),
+  image: text(),
+  role: role().notNull(),
+  createdAt: moment().notNull(),
+  updatedAt: moment().notNull(),
+});
+
+export const session = pgTable(
+  "session",
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    userId: text("staff_member_id")
+      .notNull()
+      .references(() => staffMember.id, { onDelete: "cascade" }),
+    expiresAt: moment().notNull(),
+    ipAddress: text(),
+    userAgent: text(),
+    createdAt: moment().notNull(),
+    updatedAt: moment().notNull(),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const account = pgTable(
+  "account",
+  {
+    id: text().primaryKey(),
+    userId: text("staff_member_id")
+      .notNull()
+      .references(() => staffMember.id, { onDelete: "cascade" }),
+    accountId: text().notNull(),
+    providerId: text().notNull(),
+    accessToken: text(),
+    refreshToken: text(),
+    idToken: text(),
+    accessTokenExpiresAt: moment(),
+    refreshTokenExpiresAt: moment(),
+    scope: text(),
+    password: text(),
+    createdAt: moment().notNull(),
+    updatedAt: moment().notNull(),
+  },
+  (table) => [index().on(table.userId)],
+);
+
+export const verification = pgTable(
+  "verification",
+  {
+    id: text().primaryKey(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: moment().notNull(),
+    createdAt: moment().notNull(),
+    updatedAt: moment().notNull(),
+  },
+  (table) => [index().on(table.identifier)],
+);
