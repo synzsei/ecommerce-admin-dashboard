@@ -142,7 +142,8 @@ test("each of the ten backup codes signs in once", async ({ dependencies }) => {
   const browser = await openAtCode(dependencies);
   await expect(browser.enterBackupCode(backupCodes[0]!)).rejects.toThrow(APIError);
   expect(await browser.findSignedIn()).toBeNull();
-});
+  // Eleven sign-ins, each with a password to check, come close to the usual five seconds.
+}, 30_000);
 
 test("a backup code used twice at the same moment signs in once", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);
