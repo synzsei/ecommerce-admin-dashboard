@@ -51,6 +51,21 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("an Invitation is accessible, whether or not it still works", async ({ page, invite }) => {
+      await page.goto((await invite("support")).path);
+      await expectAccessible(page);
+
+      await page.goto("/invitation/made-up");
+      await expectAccessible(page);
+    });
+
+    test("being refused a page is accessible", async ({ page, addStaff }) => {
+      await arriveAs(page, await addStaff({ role: "support" }));
+
+      await page.goto("/staff");
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();

@@ -1,18 +1,13 @@
 import { inject, test as base } from "vitest";
 import { connectToDatabase } from "@/server/db/database";
 import { createDatabase } from "./postgres";
-import { createClock, createImageStorage, createInbox } from "./stand-ins";
+import { createStandIns } from "./stand-ins";
 
 async function createTestDependencies() {
   const database = await createDatabase({ template: inject("databaseTemplate") });
   const db = connectToDatabase(database.url);
   return {
-    dependencies: {
-      db,
-      clock: createClock(),
-      email: createInbox(),
-      images: createImageStorage(),
-    },
+    dependencies: { db, ...createStandIns() },
     async dispose() {
       await db.$client.end();
       await database.drop();

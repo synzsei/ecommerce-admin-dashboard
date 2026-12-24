@@ -5,7 +5,7 @@ import { readAppearance } from "../read-appearance";
 import { AppearanceProvider } from "./appearance-provider";
 import { Rail } from "./rail";
 
-/** The frame around every page of the dashboard. Sign-in and unknown addresses go without it. */
+/** The frame around every page of the dashboard. Sign-in, Invitations and unknown addresses go without it. */
 export default async function ShellLayout({ children }: { children: React.ReactNode }) {
   const actor = await requireActingStaffMember();
   const store = await getStore(getDependencies(), actor);

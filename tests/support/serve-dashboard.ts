@@ -13,6 +13,7 @@ const env = {
   ...process.env,
   DATABASE_URL: database.url,
   BETTER_AUTH_SECRET: "only-used-by-browser-tests-0123456789",
+  EMAIL_DELIVERY: "log",
 };
 
 function run(command: string, args: string[], extraEnv: Record<string, string> = {}) {

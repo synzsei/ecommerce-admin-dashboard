@@ -17,4 +17,6 @@ export type Dependencies = {
   clock: Clock;
   email: EmailSender;
   images: ImageStorage;
+  /** The full address of a page, for links in emails. The path starts with a slash. */
+  addressOf: (path: string) => string;
 };

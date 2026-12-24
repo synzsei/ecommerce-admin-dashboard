@@ -8,8 +8,10 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
+import { roles } from "../../operations/roles";
 
 const moment = () => timestamp({ withTimezone: true });
 
@@ -30,10 +32,10 @@ export const store = pgTable(
   (table) => [check("store_is_the_only_one", sql`${table.id} = 1`)],
 );
 
-export const role = pgEnum("role", ["owner", "admin", "manager", "support"]);
+export const role = pgEnum("role", roles);
 
 /*
- * The tables below belong to Better Auth (ADR 0001), which calls a Staff Member a "user".
+ * The next four tables belong to Better Auth (ADR 0001), which calls a Staff Member a "user".
  * Property names must match Better Auth's field names.
  */
 
@@ -102,4 +104,29 @@ export const verification = pgTable(
     updatedAt: moment().notNull(),
   },
   (table) => [index().on(table.identifier)],
+);
+
+/** An Invitation is pending until it is accepted, revoked or past its expiry. */
+export const invitation = pgTable(
+  "invitation",
+  {
+    id: text().primaryKey(),
+    email: text().notNull(),
+    role: role().notNull(),
+    /** Only the emailed link holds the token itself, so reading this table lets nobody in. */
+    tokenHash: text().notNull().unique("invitation_token_hash_unique"),
+    invitedBy: text()
+      .notNull()
+      .references(() => staffMember.id),
+    sentAt: moment().notNull(),
+    expiresAt: moment().notNull(),
+    acceptedAt: moment(),
+    revokedAt: moment(),
+  },
+  (table) => [
+    // Also holds for two people inviting the same address at the same moment.
+    uniqueIndex("invitation_one_per_email")
+      .on(table.email)
+      .where(sql`${table.acceptedAt} is null and ${table.revokedAt} is null`),
+  ],
 );

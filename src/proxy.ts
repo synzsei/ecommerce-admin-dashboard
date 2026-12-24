@@ -1,13 +1,16 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
+/** The pages for people who are not signed in: sign-in itself, and the links in Invitations. */
+const isPublic = (path: string) => path === "/sign-in" || path.startsWith("/invitation/");
+
 /**
- * Sends visitors without a session cookie to sign-in, whatever address they ask for.
+ * Sends visitors without a session cookie to sign-in, whatever other address they ask for.
  * This does not check that the cookie is genuine: each page does, because it needs the
  * acting Staff Member to call any operation.
  */
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/sign-in" || getSessionCookie(request)) {
+  if (isPublic(request.nextUrl.pathname) || getSessionCookie(request)) {
     return NextResponse.next();
   }
   return NextResponse.redirect(new URL("/sign-in", request.url));

@@ -1,26 +1,10 @@
 import { expect } from "vitest";
-import { addStaffMember } from "@/operations/add-staff-member";
 import { changeAppearance, getAppearance } from "@/operations/own-appearance";
 import { changeDefaultAppearance, getDefaultAppearance } from "@/operations/default-appearance";
 import { isAllowed, NotAllowedError } from "@/operations/permissions";
-import { setUpStore } from "@/operations/set-up-store";
-import type { Dependencies } from "@/operations/dependencies";
-import type { StaffMember } from "@/operations/staff-member";
 import { ZodError } from "zod";
 import { test } from "../support/operations";
-import { owner } from "../support/people";
-
-async function setUpFernway(dependencies: Dependencies) {
-  const result = await setUpStore(dependencies, { storeName: "Fernway", owner });
-  if (!result.created) throw new Error("Expected the Store to be created");
-  return result.owner;
-}
-
-/** Stands in for accepting an Invitation, which is not possible yet. */
-function join({ db, clock }: Dependencies, role: StaffMember["role"]) {
-  const person = { name: "Cleo Hart", email: `${role}@fernway.test`, password: "a long password" };
-  return db.transaction((tx) => addStaffMember({ db: tx, clock }, { ...person, role }));
-}
+import { join, setUpFernway } from "../support/store";
 
 test("the first Owner starts with Lime, Extra round, and the device's mode", async ({
   dependencies,
@@ -38,7 +22,7 @@ test("a Staff Member's choices are kept, each on its own and only for them", asy
   dependencies,
 }) => {
   const ada = await setUpFernway(dependencies);
-  const cleo = await join(dependencies, "support");
+  const cleo = await join(dependencies, ada, "support");
 
   await changeAppearance(dependencies, cleo, { preset: "ocean", radius: "square", mode: "dark" });
   await changeAppearance(dependencies, cleo, { radius: "medium" });
@@ -69,10 +53,10 @@ test("changing the Store's default affects only Staff Members added afterwards",
   dependencies,
 }) => {
   const ada = await setUpFernway(dependencies);
-  const earlier = await join(dependencies, "support");
+  const earlier = await join(dependencies, ada, "support");
 
   await changeDefaultAppearance(dependencies, ada, { preset: "violet", radius: "subtle" });
-  const later = await join(dependencies, "manager");
+  const later = await join(dependencies, ada, "manager");
 
   expect(await getDefaultAppearance(dependencies, ada)).toEqual({
     preset: "violet",
@@ -95,7 +79,7 @@ test.for(["admin", "manager", "support"] as const)(
   "the Store's default is not for a Staff Member with the Role %s to change",
   async (role, { dependencies }) => {
     const ada = await setUpFernway(dependencies);
-    const actor = await join(dependencies, role);
+    const actor = await join(dependencies, ada, role);
 
     expect(isAllowed(actor, "appearance:set-default")).toBe(false);
     await expect(

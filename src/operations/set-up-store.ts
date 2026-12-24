@@ -2,23 +2,20 @@ import { z } from "zod";
 import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import type { StaffMember } from "./staff-member";
-import { PASSWORD_LENGTH } from "./password";
+import { emailInput, passwordInput } from "./staff-member-input";
 import { store } from "@/server/db/schema";
 
 const storeSetupInput = z.object({
   storeName: z.string().trim().min(1, "Enter the Store's name."),
   owner: z.object({
     name: z.string().trim().min(1, "Enter the Owner's name."),
-    email: z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.")),
-    password: z
-      .string()
-      .min(PASSWORD_LENGTH.min, `Use at least ${PASSWORD_LENGTH.min} characters.`)
-      .max(PASSWORD_LENGTH.max, `Use at most ${PASSWORD_LENGTH.max} characters.`),
+    email: emailInput,
+    password: passwordInput,
   }),
 });
 
 /*
- * These are the only operations without an acting Staff Member, because there is none yet.
+ * These operations have no acting Staff Member, because there is none yet.
  * Only the setup script may call them.
  */
 

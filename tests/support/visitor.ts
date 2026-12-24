@@ -8,20 +8,40 @@ import {
 } from "@playwright/test";
 import { addStaffMember } from "@/operations/add-staff-member";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
+import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
-import type { StaffMember } from "@/operations/staff-member";
+import type { Role } from "@/operations/roles";
 import { connectToDatabase, type Database } from "@/server/db/database";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
-import { createClock, createImageStorage, createInbox } from "./stand-ins";
+import { createClock, createStandIns } from "./stand-ins";
+import { readToken } from "./store";
 
 type NewStaffMember = {
-  role?: StaffMember["role"];
+  role?: Role;
   /** What differs from Lime, Extra round and the device's mode, whatever the Store's default is. */
   appearance?: Partial<Appearance> | "the Store's default";
 };
 
 type Person = typeof owner;
+
+const newPerson = (): Person => ({
+  name: "Cleo Hart",
+  email: `cleo-${randomUUID()}@fernway.test`,
+  password: "yet another password",
+});
+
+/** The dashboard's database, at the real time, with stand-ins for the rest. */
+const withStandIns = (db: Database) => ({
+  db,
+  ...createStandIns(),
+  clock: createClock(new Date()),
+});
+
+/** Without an Invitation, which only the tests about Invitations need. */
+function addDirectly(db: Database, person: Person & { role: Role }) {
+  return db.transaction((tx) => addStaffMember({ ...withStandIns(db), db: tx }, person));
+}
 
 let visitors = 0;
 
@@ -33,6 +53,7 @@ const visitFromNewAddress = (workerIndex: number) => ({
 export const test = base.extend<
   {
     addStaff: (person?: NewStaffMember) => Promise<Person>;
+    invite: (role: Role) => Promise<{ email: string; path: string }>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -67,23 +88,23 @@ export const test = base.extend<
   /** Adds a Staff Member for this test alone, whose choices no other test sees. */
   addStaff: async ({ db }, provide) => {
     await provide(async ({ role = "owner", appearance = {} } = {}) => {
-      const clock = createClock(new Date());
-      const person = {
-        name: "Cleo Hart",
-        email: `cleo-${randomUUID()}@fernway.test`,
-        password: "yet another password",
-      };
-      const added = await db.transaction((tx) =>
-        addStaffMember({ db: tx, clock }, { ...person, role }),
-      );
+      const person = newPerson();
+      const added = await addDirectly(db, { ...person, role });
       if (appearance !== "the Store's default") {
-        await changeAppearance(
-          { db, clock, email: createInbox(), images: createImageStorage() },
-          added,
-          { ...initialAppearance, ...appearance },
-        );
+        await changeAppearance(withStandIns(db), added, { ...initialAppearance, ...appearance });
       }
       return person;
+    });
+  },
+
+  /** Invites someone new. Returns their address and the page that the emailed link leads to. */
+  invite: async ({ db }, provide) => {
+    await provide(async (role) => {
+      const inviter = await addDirectly(db, { ...newPerson(), role: "owner" });
+      const dependencies = withStandIns(db);
+      const { email } = newPerson();
+      await inviteStaffMember(dependencies, inviter, { email, role });
+      return { email, path: `/invitation/${readToken(dependencies, email)}` };
     });
   },
 });
@@ -107,4 +128,12 @@ export async function arriveAsOwner(page: Page) {
 }
 
 /** Every kind of page there is to a signed-in Staff Member. Add new ones here. */
-export const pagePaths = ["/", "/profile", "/appearance", "/building-blocks", "/no-such-page"];
+export const pagePaths = [
+  "/",
+  "/profile",
+  "/appearance",
+  "/roles",
+  "/staff",
+  "/building-blocks",
+  "/no-such-page",
+];
