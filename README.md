@@ -170,6 +170,9 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   follows from there.
 - `src/server`: the database, email, image storage, sign-in
   ([Better Auth](docs/adr/0001-self-hosted-better-auth.md)) and the real dependencies that operations run with.
+- `src/operations/set-password.ts`: what every change to how someone signs in shares. An operation that
+  asks for the current password makes its change through `requirePassword`, which also limits wrong
+  guesses, because Better Auth's own limit covers only signing in.
 - `src/operations/two-factor.ts`: turning two-factor sign-in on and off. Better Auth's plugin only asks
   for the codes and limits wrong ones, so what this stores is in the plugin's format.
 - `src/operations/image-input.ts`: which images may be uploaded, for whatever they are of. An operation
