@@ -44,7 +44,10 @@ export type Activity =
   /** In words such as "$4.90", because the currency may be another by the time it is read. */
   | { kind: "setting-changed"; setting: Setting; from: string | null; to: string | null }
   | { kind: "logo-changed" }
-  | { kind: "logo-removed" };
+  | { kind: "logo-removed" }
+  | { kind: "category-created"; name: string }
+  | { kind: "category-renamed"; from: string; to: string }
+  | { kind: "category-deleted"; name: string };
 
 function describeSetting(name: string, from: string | null, to: string | null) {
   if (from === null) return `Set the ${name} to ${to}`;
@@ -77,6 +80,12 @@ function describe(what: Activity, person: string | null) {
       return "Changed the Store's logo";
     case "logo-removed":
       return "Removed the Store's logo";
+    case "category-created":
+      return `Created the Category ${what.name}`;
+    case "category-renamed":
+      return `Renamed the Category ${what.from} to ${what.to}`;
+    case "category-deleted":
+      return `Deleted the Category ${what.name}`;
   }
 }
 

@@ -1,6 +1,12 @@
 import { eq } from "drizzle-orm";
 import { expect } from "vitest";
 import { listActivity, listActivityPeople } from "@/operations/activity";
+import {
+  createCategory,
+  deleteCategory,
+  listCategories,
+  renameCategory,
+} from "@/operations/categories";
 import { changeDefaultAppearance, getDefaultAppearance } from "@/operations/default-appearance";
 import type { Dependencies } from "@/operations/dependencies";
 import {
@@ -138,11 +144,14 @@ test("a change that cannot be recorded is not made", async ({ dependencies }) =>
   await deactivate(dependencies, ada, dee.id);
   await inviteStaffMember(dependencies, ada, { email: "bo@fernway.test", role: "support" });
   const [{ id: invitationId } = { id: "" }] = await listInvitations(dependencies, ada);
+  await createCategory(dependencies, ada, "Rugs");
+  const { id: categoryId } = (await listCategories(dependencies, ada)).rows[0]!;
   const readAll = async () => ({
     staff: await listStaff(dependencies, ada),
     invitations: await listInvitations(dependencies, ada),
     look: await getDefaultAppearance(dependencies, ada),
     settings: await getStoreSettings(dependencies, ada),
+    categories: await listCategories(dependencies, ada),
     log: await readLog(dependencies, ada),
   });
   const before = await readAll();
@@ -157,6 +166,9 @@ test("a change that cannot be recorded is not made", async ({ dependencies }) =>
     () => resendInvitation(dependencies, nobody, invitationId),
     () => changeDefaultAppearance(dependencies, nobody, { preset: "rose", radius: "square" }),
     () => changeStoreSettings(dependencies, nobody, { taxRate: "20" }),
+    () => createCategory(dependencies, nobody, "Lighting"),
+    () => renameCategory(dependencies, nobody, categoryId, "Lighting"),
+    () => deleteCategory(dependencies, nobody, categoryId),
   ]) {
     await expect(attempt()).rejects.toThrow();
   }
@@ -173,11 +185,14 @@ test("whoever loses their access or Role while making a change does not get to f
   const cleo = await join(dependencies, ada, "support");
   await inviteStaffMember(dependencies, ada, { email: "dee@fernway.test", role: "support" });
   const [{ id: invitationId } = { id: "" }] = await listInvitations(dependencies, ada);
+  await createCategory(dependencies, ada, "Rugs");
+  const { id: categoryId } = (await listCategories(dependencies, ada)).rows[0]!;
   const readAll = async () => ({
     staff: await listStaff(dependencies, ada),
     invitations: await listInvitations(dependencies, ada),
     look: await getDefaultAppearance(dependencies, ada),
     settings: await getStoreSettings(dependencies, ada),
+    categories: await listCategories(dependencies, ada),
     log: await readLog(dependencies, ada),
     emails: dependencies.email.messages.length,
   });
@@ -198,6 +213,9 @@ test("whoever loses their access or Role while making a change does not get to f
       () => revokeInvitation(dependencies, bo, invitationId),
       () => changeDefaultAppearance(dependencies, bo, { preset: "rose", radius: "square" }),
       () => changeStoreSettings(dependencies, bo, { taxRate: "20" }),
+      () => createCategory(dependencies, bo, "Lighting"),
+      () => renameCategory(dependencies, bo, categoryId, "Lighting"),
+      () => deleteCategory(dependencies, bo, categoryId),
     ]) {
       // Reactivating someone who is not Deactivated changes nothing, so there is nothing to refuse.
       const outcome = await attempt().catch((error: unknown) => error);
