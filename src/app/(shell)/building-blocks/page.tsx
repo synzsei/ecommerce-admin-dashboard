@@ -1,9 +1,12 @@
 import { Blocks, Palette } from "lucide-react";
 import type { Metadata } from "next";
+import { z } from "zod";
+import { readListView } from "@/app/list-view";
 import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
+import { DataTable } from "@/components/data-table";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SaveOutcome } from "@/components/save-outcome";
@@ -12,11 +15,43 @@ import { SelectField } from "@/components/select-field";
 import { StatusDot } from "@/components/status-dot";
 import { TabPills } from "@/components/tab-pills";
 import { TextField } from "@/components/text-field";
+import { listViewShape } from "@/operations/list-view";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { ExampleChoice } from "./example-choice";
+import { ExampleDialog } from "./example-dialog";
 import { ExampleMenu } from "./example-menu";
 
 export const metadata: Metadata = { title: "Building blocks" };
+
+const exampleViewInput = z.object({
+  ...listViewShape,
+  sort: z.enum(["name", "stock"]).default("name"),
+  stock: z.enum(["low"]).optional(),
+});
+
+const exampleTable = {
+  names: { one: "example", many: "examples" },
+  listView: readListView("/building-blocks", exampleViewInput, {}),
+  columns: [
+    { header: "Name", sort: "name" as const, cell: ({ name }: { name: string }) => name },
+    {
+      header: "Stock",
+      sort: "stock" as const,
+      kind: "number" as const,
+      cell: ({ stock }: { stock: number }) => stock,
+    },
+    {
+      header: "Actions",
+      kind: "actions" as const,
+      cell: () => <Button variant="secondary">Change</Button>,
+    },
+  ],
+};
+
+const exampleRows = [
+  { id: "1", name: "Oak side table", stock: 12 },
+  { id: "2", name: "Wool rug", stock: 3 },
+];
 
 /**
  * Every block that pages are made of, for whoever builds the next page and for the browser tests
@@ -60,6 +95,7 @@ export default async function BuildingBlocksPage() {
               Link
             </a>
             <ExampleMenu />
+            <ExampleDialog />
             <Avatar name="Ada Park" image={null} />
             <Avatar name="Ada Park" image={null} size="large" />
           </div>
@@ -106,6 +142,36 @@ export default async function BuildingBlocksPage() {
             <span data-bar className="h-3/4 flex-1 rounded-segment bg-chart-2" />
           </div>
           <p className="text-muted-foreground">For two related measures, side by side.</p>
+        </Card>
+        <Card title="Table" className="sm:col-span-2 lg:col-span-4">
+          <DataTable
+            {...exampleTable}
+            list={Promise.resolve({ rows: exampleRows, total: 27, page: 1, pageCount: 2 })}
+            searchLabel="Search the table"
+            filters={[
+              {
+                name: "stock",
+                label: "Filter",
+                any: "Any stock",
+                options: [{ value: "low", label: "Low Stock" }],
+              },
+            ]}
+            empty=""
+          />
+        </Card>
+        <Card title="Table without rows" className="sm:col-span-2 lg:col-span-4">
+          <DataTable
+            {...exampleTable}
+            names={{ one: "sample", many: "samples" }}
+            list={Promise.resolve({
+              rows: exampleRows.slice(0, 0),
+              total: 0,
+              page: 1,
+              pageCount: 1,
+            })}
+            searchLabel="Search the empty table"
+            empty="How the first one gets here."
+          />
         </Card>
       </BentoGrid>
       {/* On the backdrop, where a form's own Save button is. */}

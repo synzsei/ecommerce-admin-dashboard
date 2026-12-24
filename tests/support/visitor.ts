@@ -7,6 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { addStaffMember } from "@/operations/add-staff-member";
+import { createCategory } from "@/operations/categories";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
@@ -56,6 +57,7 @@ export const test = base.extend<
     addStaff: (person?: NewStaffMember) => Promise<Person>;
     invite: (role: Role) => Promise<{ email: string; path: string }>;
     askForReset: (person: Person) => Promise<string>;
+    addCategories: (count: number) => Promise<string>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -110,6 +112,22 @@ export const test = base.extend<
     });
   },
 
+  /**
+   * Adds Categories called "<word> 01" and so on. Returns the word, which no other test uses, so
+   * that a search for it finds these alone.
+   */
+  addCategories: async ({ db }, provide) => {
+    await provide(async (count) => {
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      const word = `Test-${randomUUID().slice(0, 8)}`;
+      for (let number = 1; number <= count; number++) {
+        const name = `${word} ${String(number).padStart(2, "0")}`;
+        await createCategory(withStandIns(db), creator, name);
+      }
+      return word;
+    });
+  },
+
   /** Emails this person a link to reset their password. Returns the page that it leads to. */
   askForReset: async ({ db }, provide) => {
     await provide(async ({ email }) => {
@@ -144,6 +162,7 @@ export const pagePaths = [
   "/profile",
   "/appearance",
   "/roles",
+  "/categories",
   "/staff",
   "/activity",
   "/building-blocks",
