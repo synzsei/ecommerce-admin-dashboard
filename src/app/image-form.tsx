@@ -1,14 +1,28 @@
 "use client";
 
 import { useRef } from "react";
-import { useChange } from "@/app/use-change";
-import { Avatar } from "@/components/avatar";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
 import { describeSizeProblem, IMAGE_MAX_MB, imageTypes } from "@/operations/image-input";
-import { changePhoto, removePhoto } from "./actions";
+import type { Outcome } from "./outcome";
+import { useChange } from "./use-change";
 
-export function PhotoForm({ name, image }: { name: string; image: string | null }) {
+type ImageFormProps = {
+  /** What the image is, such as "photo". */
+  what: string;
+  /** The same as messages begin with it, such as "Your photo". */
+  subject: string;
+  hasImage: boolean;
+  /** Server Actions. The file is sent as "image". */
+  onUpload: (form: FormData) => Promise<Outcome>;
+  onRemove: () => Promise<Outcome>;
+  /** Shows the image, or what stands in for it. */
+  children: React.ReactNode;
+};
+
+/** For uploading, replacing and removing one image. */
+export function ImageForm(props: ImageFormProps) {
+  const { what, subject, hasImage, onUpload, onRemove, children } = props;
   const fileRef = useRef<HTMLInputElement>(null);
   const { isPending, result, change } = useChange();
 
@@ -22,37 +36,37 @@ export function PhotoForm({ name, image }: { name: string; image: string | null 
       const problem = describeSizeProblem(file.size);
       if (problem) return { problem };
       const form = new FormData();
-      form.set("photo", file);
-      return changePhoto(form);
-    }, "Your photo was changed.");
+      form.set("image", file);
+      return onUpload(form);
+    }, `${subject} was changed.`);
   }
 
   return (
     <div className="flex flex-col gap-4">
       <ChangeMessage result={result} />
       <div className="flex flex-wrap items-center gap-6">
-        <Avatar name={name} image={image} size="large" />
+        {children}
         <div className="flex min-w-0 flex-1 basis-60 flex-col items-start gap-3">
           <p className="text-muted-foreground">A JPEG, PNG or WebP of at most {IMAGE_MAX_MB} MB.</p>
           <input
             ref={fileRef}
             type="file"
             hidden
-            aria-label="Photo"
+            aria-label={`Choose a ${what}`}
             accept={imageTypes.join()}
             onChange={upload}
           />
           <div className="flex flex-wrap gap-2">
             <Button disabled={isPending} onClick={() => fileRef.current?.click()}>
-              {isPending ? "Saving…" : image ? "Replace photo" : "Add a photo"}
+              {isPending ? "Saving…" : hasImage ? `Replace ${what}` : `Add a ${what}`}
             </Button>
-            {image && (
+            {hasImage && (
               <Button
                 variant="secondary"
                 disabled={isPending}
-                onClick={() => change(removePhoto, "Your photo was removed.")}
+                onClick={() => change(onRemove, `${subject} was removed.`)}
               >
-                Remove photo
+                Remove {what}
               </Button>
             )}
           </div>

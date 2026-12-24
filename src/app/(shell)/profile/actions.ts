@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { attempt } from "@/app/attempt";
+import { readImageForm } from "@/app/read-image-form";
 import * as ownPassword from "@/operations/own-password";
 import * as profile from "@/operations/profile";
 import * as sessions from "@/operations/sessions";
@@ -22,13 +23,10 @@ export async function changeName(name: string) {
   return changeOwn(({ actor }) => profile.changeName(getDependencies(), actor, { name }));
 }
 
-/** The file is sent as "photo". */
 export async function changePhoto(form: FormData) {
-  return changeOwn(async ({ actor }) => {
-    const file = form.get("photo");
-    const content = file instanceof File ? await file.arrayBuffer() : new ArrayBuffer();
-    await profile.changePhoto(getDependencies(), actor, new Uint8Array(content));
-  });
+  return changeOwn(async ({ actor }) =>
+    profile.changePhoto(getDependencies(), actor, await readImageForm(form)),
+  );
 }
 
 export async function removePhoto() {

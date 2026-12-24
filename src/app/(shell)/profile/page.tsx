@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { UserRound } from "lucide-react";
+import { ImageForm } from "@/app/image-form";
+import { Avatar } from "@/components/avatar";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { roleNames } from "@/operations/roles";
@@ -8,9 +10,9 @@ import { isTwoFactorOn } from "@/operations/two-factor";
 import { requireSignedIn } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { DashboardTabs } from "../dashboard-tabs";
+import { changePhoto, removePhoto } from "./actions";
 import { NameForm } from "./name-form";
 import { PasswordForm } from "./password-form";
-import { PhotoForm } from "./photo-form";
 import { SessionList } from "./session-list";
 import { TwoFactorSettings } from "./two-factor-settings";
 
@@ -66,7 +68,15 @@ export default async function ProfilePage() {
           <NameForm saved={actor.name} />
         </Card>
         <Card title="Photo" className="sm:col-span-2">
-          <PhotoForm name={actor.name} image={actor.image} />
+          <ImageForm
+            what="photo"
+            subject="Your photo"
+            hasImage={Boolean(actor.image)}
+            onUpload={changePhoto}
+            onRemove={removePhoto}
+          >
+            <Avatar name={actor.name} image={actor.image} size="large" />
+          </ImageForm>
         </Card>
         <Card title="Password" className="sm:col-span-2">
           <p className="text-muted-foreground">Changing it signs you out everywhere else.</p>

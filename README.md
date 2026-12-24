@@ -155,6 +155,12 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/permissions.ts`: what each Role may do, for the whole product. Operations ask for a
   permission, never for a Role, and the Roles page is drawn from the same list. Some permissions are
   for features still to come; use those when building them.
+- `src/operations/store-settings.ts`: how the Store works, such as its tax rate and Sales Target.
+  Every setting has a default in the database. Pages read the name, logo, currency and time zone,
+  which everyone may see, with `getStore`.
+- `src/operations/money.ts` and `time-zone.ts`: amounts are whole cents everywhere, read from a form
+  with `amountInput` and shown with `formatMoney`. Moments are shown with `formatMoment`. Both need
+  the Store's own currency or time zone, so never format either in another way.
 - `src/operations/list-view.ts`: what the lists in tables have in common. An operation behind one takes
   its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
   `listViewShape`, as `categories.ts` does.
@@ -182,7 +188,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/two-factor.ts`: turning two-factor sign-in on and off. Better Auth's plugin only asks
   for the codes and limits wrong ones, so what this stores is in the plugin's format.
 - `src/operations/image-input.ts`: which images may be uploaded, for whatever they are of. An operation
-  passes the file's content through `readImage` before it saves it.
+  passes the file's content through `readImage`, then saves it with `replaceImage`, which also removes
+  the one before. `src/app/image-form.tsx` is the form for it.
 - `src/app/api/auth`: the one HTTP endpoint, besides `src/app/images`, which only serves images kept in
   a folder. Signing in, codes included, and out goes through Better Auth here, rather
   than through Server Actions, so that its limit on repeated attempts applies. Anything else Better

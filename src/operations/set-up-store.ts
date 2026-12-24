@@ -3,10 +3,11 @@ import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import type { StaffMember } from "./staff-member";
 import { emailInput, passwordInput } from "./staff-member-input";
+import { storeNameInput } from "./store-name-input";
 import { store } from "@/server/db/schema";
 
 const storeSetupInput = z.object({
-  storeName: z.string().trim().min(1, "Enter the Store's name."),
+  storeName: storeNameInput,
   owner: z.object({
     name: z.string().trim().min(1, "Enter the Owner's name."),
     email: emailInput,

@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import Link from "next/link";
 
+// The smaller size lets seven of them fit into the bottom bar of a phone 360 px wide.
 const itemStyle =
-  "group relative flex size-12 items-center justify-center rounded-control hover:not-aria-[current]:bg-ink-foreground/15";
+  "group relative flex size-11 shrink-0 items-center justify-center rounded-control md:size-12 hover:not-aria-[current]:bg-ink-foreground/15";
 
 /** Shows what an icon in the rail is for while it is pointed at or has focus. */
 function RailTip({ children }: { children: string }) {
