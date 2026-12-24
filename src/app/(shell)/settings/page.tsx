@@ -24,9 +24,21 @@ export default async function StoreSettingsPage() {
   if (!isAllowed(actor, "settings:manage")) return <NotAllowed actor={actor} />;
 
   const dependencies = getDependencies();
-  const saved = await getStoreSettings(dependencies, actor);
-  const { name, logo, email, phone, address, currency, timeZone } = saved;
-  const { taxRate, shippingFee, lowStockThreshold, salesTarget } = saved;
+  const settings = await getStoreSettings(dependencies, actor);
+  const { logo, currency, timeZone } = settings;
+  // What the fields of each form start with, as someone would type it.
+  const contact = {
+    name: settings.name,
+    email: settings.email ?? "",
+    phone: settings.phone ?? "",
+    address: settings.address ?? "",
+  };
+  const sales = {
+    taxRate: writeTaxRate(settings.taxRate),
+    shippingFee: writeAmount(settings.shippingFee),
+    lowStockThreshold: String(settings.lowStockThreshold),
+    salesTarget: writeAmount(settings.salesTarget),
+  };
 
   return (
     <>
@@ -35,11 +47,11 @@ export default async function StoreSettingsPage() {
       </PageHeadline>
       <BentoGrid>
         <Card title="Name and contact details" className="sm:col-span-2 lg:row-span-2">
-          <SettingsForm what="name and contact details" saved={[name, email, phone, address]}>
-            <TextField label="Store name" name="name" required defaultValue={name} />
-            <TextField label="Email" name="email" type="email" defaultValue={email ?? ""} />
-            <TextField label="Phone" name="phone" type="tel" defaultValue={phone ?? ""} />
-            <TextAreaField label="Address" name="address" defaultValue={address ?? ""} />
+          <SettingsForm what="name and contact details" saved={contact}>
+            <TextField label="Store name" name="name" required defaultValue={contact.name} />
+            <TextField label="Email" name="email" type="email" defaultValue={contact.email} />
+            <TextField label="Phone" name="phone" type="tel" defaultValue={contact.phone} />
+            <TextAreaField label="Address" name="address" defaultValue={contact.address} />
           </SettingsForm>
         </Card>
         <Card title="Logo" className="sm:col-span-2">
@@ -57,7 +69,7 @@ export default async function StoreSettingsPage() {
           <p className="text-muted-foreground">
             A new currency does not convert anything: $5.00 becomes €5.00.
           </p>
-          <SettingsForm what="currency and time zone" saved={[currency, timeZone]}>
+          <SettingsForm what="currency and time zone" saved={{ currency, timeZone }}>
             <SelectField label="Currency" name="currency" defaultValue={currency}>
               {currencies.map((code) => (
                 <option key={code} value={code}>
@@ -78,38 +90,35 @@ export default async function StoreSettingsPage() {
           </SettingsForm>
         </Card>
         <Card title="Sales and stock" className="sm:col-span-2 lg:col-span-4">
-          <SettingsForm
-            what="sales and stock settings"
-            saved={[taxRate, shippingFee, lowStockThreshold, salesTarget]}
-          >
+          <SettingsForm what="sales and stock settings" saved={sales}>
             <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <TextField
                 label="Tax rate (%)"
                 name="taxRate"
                 inputMode="decimal"
                 required
-                defaultValue={writeTaxRate(taxRate)}
+                defaultValue={sales.taxRate}
               />
               <TextField
                 label={`Shipping fee (${currency})`}
                 name="shippingFee"
                 inputMode="decimal"
                 required
-                defaultValue={writeAmount(shippingFee)}
+                defaultValue={sales.shippingFee}
               />
               <TextField
                 label="Low-stock threshold"
                 name="lowStockThreshold"
                 inputMode="numeric"
                 required
-                defaultValue={lowStockThreshold}
+                defaultValue={sales.lowStockThreshold}
               />
               <TextField
                 label={`Monthly Sales Target (${currency})`}
                 name="salesTarget"
                 inputMode="decimal"
                 required
-                defaultValue={writeAmount(salesTarget)}
+                defaultValue={sales.salesTarget}
               />
             </div>
           </SettingsForm>

@@ -1,37 +1,58 @@
 import { decimalInput } from "./decimal-input";
 
 /**
- * What the Store may trade in. Amounts are whole cents, so only currencies with a hundredth part
- * belong here: not the yen, which has no smaller part, nor the Kuwaiti dinar, which has 1000.
+ * What the Store may trade in. Amounts are whole cents, so only currencies whose prices are written
+ * with a hundredth part belong here: not the yen or the forint, which are written without one, nor
+ * the Kuwaiti dinar, which has 1000 parts.
  */
 export const currencies = [
   "AED",
+  "ARS",
   "AUD",
+  "BDT",
   "BRL",
   "CAD",
   "CHF",
   "CNY",
+  "CRC",
   "CZK",
   "DKK",
+  "DOP",
+  "EGP",
   "EUR",
   "GBP",
+  "GEL",
+  "GHS",
+  "GTQ",
   "HKD",
   "ILS",
   "INR",
+  "JMD",
+  "KES",
+  "KZT",
+  "LKR",
+  "MAD",
+  "MUR",
   "MXN",
   "MYR",
+  "NGN",
   "NOK",
   "NZD",
+  "PEN",
   "PHP",
   "PLN",
+  "QAR",
   "RON",
+  "RSD",
   "SAR",
   "SEK",
   "SGD",
   "THB",
   "TRY",
   "TWD",
+  "UAH",
   "USD",
+  "UYU",
   "ZAR",
 ] as const;
 export type Currency = (typeof currencies)[number];

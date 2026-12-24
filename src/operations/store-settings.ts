@@ -26,9 +26,11 @@ const settingsInput = z.object({
   name: storeNameInput,
   email: optional(emailInput),
   phone: optional(
-    z.string().regex(/^\+?[\d\s().-]*\d[\d\s().-]*$/, "Enter a valid phone number, in digits."),
+    // Loose, because people write them in many ways, such as "030/123456" or with an extension.
+    z.string().regex(/(\d\D*){3}/, "Enter a phone number with at least 3 digits."),
   ),
-  address: optional(z.string()),
+  // Browsers send the end of a line as two characters.
+  address: optional(z.string().transform((lines) => lines.replaceAll("\r\n", "\n"))),
   currency: z.string().pipe(z.enum(currencies, "Choose a currency from the list.")),
   timeZone: z
     .string()
@@ -51,6 +53,8 @@ const settingsInput = z.object({
 });
 
 const settingsChanges = settingsInput.partial();
+
+export type StoreSettingsInput = z.input<typeof settingsChanges>;
 
 async function readSettings(db: Database | Transaction) {
   const [found] = await db
@@ -104,7 +108,7 @@ function describe(saved: StoreSettings): Record<Setting, string | null> {
 export async function changeStoreSettings(
   { db, clock }: Dependencies,
   actor: StaffMember,
-  input: z.input<typeof settingsChanges>,
+  input: StoreSettingsInput,
 ) {
   requirePermission(actor, "settings:manage");
   const changes = settingsChanges.parse(input);

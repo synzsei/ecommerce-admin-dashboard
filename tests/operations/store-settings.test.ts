@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { ZodError } from "zod";
+import { currencies, formatMoney } from "@/operations/money";
 import { NotAllowedError } from "@/operations/permissions";
 import { listActivity } from "@/operations/activity";
 import { getStore } from "@/operations/get-store";
@@ -109,6 +110,7 @@ test.for([
   { problem: "a blank name", input: { name: " " }, reason: "Enter the Store's name." },
   { problem: "a malformed email", input: { email: "hello" }, reason: /valid email/ },
   { problem: "a phone number of words", input: { phone: "call me" }, reason: /phone number/ },
+  { problem: "a phone number without enough digits", input: { phone: "+(1" }, reason: /3 digits/ },
   { problem: "a made-up currency", input: { currency: "ABC" }, reason: /currency/ },
   { problem: "a currency without cents", input: { currency: "JPY" }, reason: /currency/ },
   { problem: "a made-up time zone", input: { timeZone: "Mars/Base" }, reason: /time zone/ },
@@ -122,7 +124,11 @@ test.for([
   { problem: "a comma in an amount", input: { shippingFee: "5,00" }, reason: /without/ },
   { problem: "an enormous amount", input: { salesTarget: "1000000000" }, reason: /Sales Target/ },
   { problem: "a Sales Target of nothing", input: { salesTarget: "0" }, reason: /above 0/ },
-  { problem: "half an item", input: { lowStockThreshold: "2.5" }, reason: /whole number/ },
+  {
+    problem: "a threshold that is not whole",
+    input: { lowStockThreshold: "2.5" },
+    reason: /whole number/,
+  },
   { problem: "a negative threshold", input: { lowStockThreshold: "-1" }, reason: /threshold/ },
 ])(
   "$problem is refused with the reason, and nothing changes",
@@ -176,6 +182,33 @@ test("every Staff Member sees the name, currency and time zone, which everything
   });
 });
 
+test.for(["030/123456", "+1 555 0100 ext. 12"])(
+  "a phone number may be written as %s",
+  async (phone, { dependencies }) => {
+    const ada = await setUpFernway(dependencies);
+
+    await changeStoreSettings(dependencies, ada, { phone });
+
+    expect(await getStoreSettings(dependencies, ada)).toMatchObject({ phone });
+  },
+);
+
+test("the lines of an address are kept, however the browser sends them", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+
+  await changeStoreSettings(dependencies, ada, { address: "1 Fern Way\r\n10115 Berlin" });
+
+  expect(await getStoreSettings(dependencies, ada)).toMatchObject({
+    address: "1 Fern Way\n10115 Berlin",
+  });
+});
+
+test.for(currencies)("an amount in %s is shown to the cent", (currency) => {
+  expect(formatMoney(1205, currency)).toContain("12.05");
+});
+
 test("a moment is shown as the clocks in the time zone had it", () => {
   const moment = new Date("2026-03-10T23:30:00Z");
 
@@ -186,7 +219,9 @@ test("a moment is shown as the clocks in the time zone had it", () => {
 
 test("the database knows every time zone there is to choose", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);
-  expect(timeZones).toContain("America/New_York");
+  // Under today's names, not those that Node.js still lists.
+  expect(timeZones).toEqual(expect.arrayContaining(["UTC", "Asia/Kolkata", "Europe/Kyiv"]));
+  expect(timeZones).not.toContain("Asia/Calcutta");
 
   for (const timeZone of timeZones) {
     await changeStoreSettings(dependencies, ada, { timeZone });

@@ -1,7 +1,6 @@
 import clsx from "clsx";
-import Image from "next/image";
+import { StoredImage } from "./stored-image";
 
-/** In pixels, for choosing how large an image to load. */
 const sizes = {
   small: { pixels: 48, className: "size-12 p-2" },
   large: { pixels: 112, className: "size-28 p-3" },
@@ -14,13 +13,9 @@ const sizes = {
 export function StoreLogo({ logo, size = "small" }: { logo: string; size?: keyof typeof sizes }) {
   const { pixels, className } = sizes[size];
   return (
-    <Image
+    <StoredImage
       src={logo}
-      alt=""
-      width={pixels}
-      height={pixels}
-      // Images from a folder are for working locally, and need a session to be seen.
-      unoptimized={logo.startsWith("/")}
+      pixels={pixels}
       className={clsx("surface-primary shrink-0 rounded-control object-contain", className)}
     />
   );

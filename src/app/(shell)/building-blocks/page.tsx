@@ -10,6 +10,7 @@ import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
 import { SelectField } from "@/components/select-field";
 import { StatusDot } from "@/components/status-dot";
+import { StoreLogo } from "@/components/store-logo";
 import { TabPills } from "@/components/tab-pills";
 import { TextAreaField } from "@/components/text-area-field";
 import { TextField } from "@/components/text-field";
@@ -18,6 +19,11 @@ import { ExampleChoice } from "./example-choice";
 import { ExampleMenu } from "./example-menu";
 
 export const metadata: Metadata = { title: "Building blocks" };
+
+/** A leaf, wider than it is high. */
+const exampleLogo = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 24"><path d="M0 12Q20-12 40 12 20 36 0 12"/></svg>',
+)}`;
 
 /**
  * Every block that pages are made of, for whoever builds the next page and for the browser tests
@@ -52,7 +58,7 @@ export default async function BuildingBlocksPage() {
           <SegmentedMeter label="Past its target" value={13} max={10} valueText="130%" />
           <Button variant="secondary">On an accent card</Button>
         </Card>
-        <Card title="Buttons, menu and avatar" className="sm:col-span-2">
+        <Card title="Buttons, menu, avatar and logo" className="sm:col-span-2">
           <div className="flex flex-wrap items-center gap-2">
             <Button>Primary</Button>
             <Button variant="secondary">Secondary</Button>
@@ -63,6 +69,8 @@ export default async function BuildingBlocksPage() {
             <ExampleMenu />
             <Avatar name="Ada Park" image={null} />
             <Avatar name="Ada Park" image={null} size="large" />
+            <StoreLogo logo={exampleLogo} />
+            <StoreLogo logo={exampleLogo} size="large" />
           </div>
         </Card>
         <Card title="Inputs" className="sm:col-span-2">

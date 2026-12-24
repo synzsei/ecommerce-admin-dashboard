@@ -162,7 +162,7 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly.
   A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
-  into words for the form.
+  into words for the form, or `attemptAsActor`, which also finds out who is acting.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

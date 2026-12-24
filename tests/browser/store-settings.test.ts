@@ -45,6 +45,30 @@ test("an Admin changes the Store Settings, and the logo shows in the rail", asyn
   await expect(logo).toHaveCount(0);
 });
 
+test("saving a page that is out of date leaves what someone else changed since", async ({
+  page,
+  addStaff,
+  openOnAnotherDevice,
+}) => {
+  const theirs = await openOnAnotherDevice();
+  for (const device of [page, theirs]) {
+    await arriveAs(device, await addStaff({ role: "admin" }));
+    await device.goto("/settings");
+  }
+  const save = { name: "Save name and contact details" };
+  const saved = "Saved the name and contact details.";
+
+  await theirs.getByLabel("Phone").fill("555 0100");
+  await theirs.getByRole("button", save).click();
+  await expect(theirs.getByText(saved)).toBeFocused();
+  await page.getByLabel("Address").fill("1 Fern Way\n10115 Berlin");
+  await page.getByRole("button", save).click();
+  await expect(page.getByText(saved)).toBeFocused();
+
+  await expect(page.getByLabel("Phone")).toHaveValue("555 0100");
+  await expect(page.getByLabel("Address")).toHaveValue("1 Fern Way\n10115 Berlin");
+});
+
 test("Store Settings are not for a Manager, who still sees the Store's name", async ({
   page,
   addStaff,
