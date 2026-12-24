@@ -70,7 +70,9 @@ nothing is released. The previous version keeps running on the migrated database
 ready, so a migration must not break it: remove a column only after a release that no longer uses it.
 
 A migration older than the last one applied is skipped without an error. So if another branch's
-migration went live first, delete yours and run `pnpm db:generate` again before merging.
+migration went live first, delete yours and run `pnpm db:generate` again before merging. That cannot
+bring back a migration written by hand, such as the one that makes the Activity Log permanent: keep
+its SQL, and put it into a new one made with `pnpm db:generate --custom`.
 
 | Setting              | Production                                 | Preview                                      |
 | -------------------- | ------------------------------------------ | -------------------------------------------- |
@@ -128,11 +130,17 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
-  business rules live here. Only setting up the Store and following an Invitation have no acting
-  Staff Member. An operation throws `RefusedError` when a rule forbids the change, with a message
-  that pages may show.
+  business rules live here. Only setting up the Store, following an Invitation and signing in have
+  no acting Staff Member. An operation throws `RefusedError` when a rule forbids the change, with a
+  message that pages may show.
   Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
   call them.
+- `src/operations/activity.ts`: the Activity Log. Every operation by which a Staff Member changes the
+  Store calls `recordActivity` in the transaction that makes the change; add a kind of entry there for
+  each new kind of change. What people choose only for themselves, such as their own look, is not
+  recorded. Entries can never be changed, and the database refuses to, so they refer to Staff
+  Members and Customers by id: the name is looked up whenever the log is read. `recordActivity` also
+  refuses a change by someone who lost their access or Role after their request began.
 - `src/operations/permissions.ts`: what each Role may do, for the whole product. Operations ask for a
   permission, never for a Role, and the Roles page is drawn from the same list. Some permissions are
   for features still to come; use those when building them.

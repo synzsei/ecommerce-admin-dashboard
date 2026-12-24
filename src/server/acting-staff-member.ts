@@ -9,7 +9,8 @@ export const findActingStaffMember = cache(async (): Promise<StaffMember | null>
   // Reading the headers first tells Next.js, while building, that the page needs a request.
   const requestHeaders = await headers();
   const session = await getAuth().api.getSession({ headers: requestHeaders });
-  if (!session) return null;
+  // Deactivating ends every session, but someone may have been signing in at that very moment.
+  if (!session || session.user.deactivatedAt) return null;
   const { id, name, email, role } = session.user;
   return { id, name, email, role };
 });

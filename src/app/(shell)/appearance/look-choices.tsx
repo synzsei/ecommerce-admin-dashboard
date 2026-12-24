@@ -3,28 +3,12 @@
 import { ChoiceGroup } from "@/components/choice-group";
 import {
   cornerRadii,
+  presetNames,
+  radiusNames,
   themePresets,
   type CornerRadius,
   type ThemePreset,
 } from "@/operations/appearance";
-
-const presetLabels: Record<ThemePreset, string> = {
-  lime: "Lime",
-  ocean: "Ocean",
-  violet: "Violet",
-  tangerine: "Tangerine",
-  rose: "Rose",
-  amber: "Amber",
-  mono: "Mono",
-};
-
-const radiusLabels: Record<CornerRadius, string> = {
-  square: "Square",
-  subtle: "Subtle",
-  medium: "Medium",
-  large: "Large",
-  "extra-round": "Extra round",
-};
 
 type LookChoiceProps<Value> = {
   label: string;
@@ -39,7 +23,7 @@ export function ThemePresetChoice(props: LookChoiceProps<ThemePreset>) {
       {...props}
       choices={themePresets.map((preset) => ({
         value: preset,
-        label: presetLabels[preset],
+        label: presetNames[preset],
         // The attribute gives what is inside it the colors of that Theme Preset.
         sample: (
           <span
@@ -60,7 +44,7 @@ export function CornerRadiusChoice(props: LookChoiceProps<CornerRadius>) {
       {...props}
       choices={cornerRadii.map((radius) => ({
         value: radius,
-        label: radiusLabels[radius],
+        label: radiusNames[radius],
         sample: (
           <span className="size-6 overflow-hidden">
             <span

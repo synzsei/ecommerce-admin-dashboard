@@ -10,9 +10,27 @@ export const themePresets = [
 ] as const;
 export type ThemePreset = (typeof themePresets)[number];
 
+export const presetNames: Record<ThemePreset, string> = {
+  lime: "Lime",
+  ocean: "Ocean",
+  violet: "Violet",
+  tangerine: "Tangerine",
+  rose: "Rose",
+  amber: "Amber",
+  mono: "Mono",
+};
+
 /** The steps of the Corner Radius, from sharp to soft. globals.css gives their sizes. */
 export const cornerRadii = ["square", "subtle", "medium", "large", "extra-round"] as const;
 export type CornerRadius = (typeof cornerRadii)[number];
+
+export const radiusNames: Record<CornerRadius, string> = {
+  square: "Square",
+  subtle: "Subtle",
+  medium: "Medium",
+  large: "Large",
+  "extra-round": "Extra round",
+};
 
 /** Light or dark. "device" follows the device. */
 export const modes = ["light", "dark", "device"] as const;

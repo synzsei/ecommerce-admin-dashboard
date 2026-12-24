@@ -35,6 +35,11 @@ export function MenuLabel({ children }: { children: React.ReactNode }) {
   return <DropdownMenu.Label className="px-3 py-2 wrap-break-word">{children}</DropdownMenu.Label>;
 }
 
+/** A line between items that do different things. */
+export function MenuSeparator() {
+  return <DropdownMenu.Separator className="my-1.5 border-t border-border" />;
+}
+
 const itemStyle = clsx(
   "flex min-h-11 cursor-pointer items-center gap-3 rounded-menu-item px-3 data-highlighted:bg-muted",
   // Inside the item, where the menu's edge cannot cut it off.
