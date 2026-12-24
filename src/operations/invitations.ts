@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { recordActivity } from "./activity";
 import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
@@ -97,7 +98,8 @@ export async function inviteStaffMember(
   const { email, role } = invitationInput.parse(input);
   requirePermission(actor, permissionToManage(role));
 
-  await dependencies.db.transaction(async (tx) => {
+  const { db, clock } = dependencies;
+  await db.transaction(async (tx) => {
     const { token, stored } = createLink(dependencies);
     const added = await tx
       .insert(invitation)
@@ -109,6 +111,7 @@ export async function inviteStaffMember(
     if ((await tx.$count(staffMember, eq(staffMember.email, email))) > 0) {
       throw new RefusedError("This address already belongs to a Staff Member.");
     }
+    await recordActivity({ db: tx, clock }, actor, { kind: "invitation-sent", email, role });
     await sendInvitation(dependencies, tx, actor, { to: email, role, token });
   });
 }
@@ -153,10 +156,12 @@ async function lockForStaff(tx: Transaction, actor: StaffMember, id: string) {
 
 /** Emails a new link, which works for as long as the first one did. Earlier links stop working. */
 export async function resendInvitation(dependencies: Dependencies, actor: StaffMember, id: string) {
-  await dependencies.db.transaction(async (tx) => {
+  const { db, clock } = dependencies;
+  await db.transaction(async (tx) => {
     const { email, role } = await lockForStaff(tx, actor, id);
     const { token, stored } = createLink(dependencies);
     await tx.update(invitation).set(stored).where(eq(invitation.id, id));
+    await recordActivity({ db: tx, clock }, actor, { kind: "invitation-resent", email });
     await sendInvitation(dependencies, tx, actor, { to: email, role, token });
   });
 }
@@ -168,8 +173,9 @@ export async function revokeInvitation(
   id: string,
 ) {
   await db.transaction(async (tx) => {
-    await lockForStaff(tx, actor, id);
+    const { email } = await lockForStaff(tx, actor, id);
     await tx.update(invitation).set({ revokedAt: clock.now() }).where(eq(invitation.id, id));
+    await recordActivity({ db: tx, clock }, actor, { kind: "invitation-revoked", email });
   });
 }
 
@@ -217,6 +223,8 @@ export async function acceptInvitation(
     if (!offer.isOpen) throw new RefusedError(offer.reason);
     const { id, email, role } = offer.invitation;
     await tx.update(invitation).set({ acceptedAt: clock.now() }).where(eq(invitation.id, id));
-    return addStaffMember({ db: tx, clock }, { name, email, role, password });
+    const joined = await addStaffMember({ db: tx, clock }, { name, email, role, password });
+    await recordActivity({ db: tx, clock }, joined, { kind: "invitation-accepted", role });
+    return joined;
   });
 }

@@ -3,6 +3,7 @@ import { ZodError } from "zod";
 import { inviteStaffMember, listInvitations } from "@/operations/invitations";
 import { changeName, changePhoto, removePhoto } from "@/operations/profile";
 import { RefusedError } from "@/operations/refused-error";
+import { listStaff } from "@/operations/staff";
 import { gif, jpeg, ofSize, png, svg, webp } from "../support/images";
 import { test } from "../support/operations";
 import { owner } from "../support/people";
@@ -19,6 +20,7 @@ test("a new name shows wherever the Staff Member appears", async ({ dependencies
   expect(await device.findActor()).toMatchObject({ id: ada.id, name: "Ada Lindqvist" });
   const [invitation] = await listInvitations(dependencies, ada);
   expect(invitation).toMatchObject({ invitedBy: "Ada Lindqvist" });
+  expect(await listStaff(dependencies, ada)).toMatchObject([{ name: "Ada Lindqvist" }]);
 });
 
 test("a blank name is refused", async ({ dependencies }) => {
@@ -43,6 +45,7 @@ test.for([
 
   const { image } = (await device.findActor())!;
   expect(dependencies.images.images.get(image!)).toEqual(photo);
+  expect(await listStaff(dependencies, ada)).toMatchObject([{ image }]);
 });
 
 test("replacing or removing a photo removes the old file, and nobody else's", async ({

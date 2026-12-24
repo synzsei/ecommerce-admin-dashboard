@@ -5,6 +5,7 @@ import { verifyPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { PASSWORD_LENGTH } from "@/operations/password";
 import { passwordOf } from "@/operations/set-password";
+import { maySignIn } from "@/operations/staff";
 import type { StaffMember } from "@/operations/staff-member";
 import { getAddress, deploymentAddresses } from "./address";
 import type { Database } from "./db/database";
@@ -59,6 +60,18 @@ export function createAuth(db: Database, settings: AuthSettings) {
         // Better Auth has no use for these, but refuses to start over required columns it does not know.
         themePreset: { type: "string", required: true, input: false, returned: false },
         cornerRadius: { type: "string", required: true, input: false, returned: false },
+        deactivatedAt: { type: "date", required: false, input: false },
+      },
+    },
+    databaseHooks: {
+      session: {
+        create: {
+          // Comes after the password, so only whoever knows it learns that they are Deactivated.
+          before: async ({ userId }) => {
+            if (await maySignIn({ db }, userId)) return;
+            throw new APIError("FORBIDDEN", { code: "DEACTIVATED" });
+          },
+        },
       },
     },
   });
@@ -83,7 +96,8 @@ export type SignedIn = { actor: StaffMember; sessionId: string };
 
 export async function findSignedIn(auth: Auth, headers: Headers): Promise<SignedIn | null> {
   const found = await auth.api.getSession({ headers });
-  if (!found) return null;
+  // Deactivating ends every session, but someone may have been signing in at that very moment.
+  if (!found || found.user.deactivatedAt) return null;
   const { id, name, email, role, image = null } = found.user;
   return { actor: { id, name, email, role, image }, sessionId: found.session.id };
 }

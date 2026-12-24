@@ -4,12 +4,14 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { Activity } from "../../operations/activity";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
 import { roles } from "../../operations/roles";
 
@@ -50,7 +52,7 @@ export const staffMember = pgTable("staff_member", {
   themePreset: themePreset().notNull(),
   cornerRadius: cornerRadius().notNull(),
   mode: mode().notNull().default(initialAppearance.mode),
-  /** Since when this Staff Member is Deactivated, if they are. So far only password resets heed it. */
+  /** Since when they are Deactivated. Empty for everyone who may sign in. */
   deactivatedAt: moment(),
   createdAt: moment().notNull(),
   updatedAt: moment().notNull(),
@@ -146,4 +148,21 @@ export const passwordReset = pgTable(
     expiresAt: moment().notNull(),
   },
   (table) => [index().on(table.staffMemberId)],
+);
+
+/**
+ * The Activity Log. A trigger, which only its migration shows, makes the database refuse to change
+ * or delete a row.
+ */
+export const activity = pgTable(
+  "activity",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    at: moment().notNull(),
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id),
+    what: jsonb().$type<Activity>().notNull(),
+  },
+  (table) => [index().on(table.at)],
 );

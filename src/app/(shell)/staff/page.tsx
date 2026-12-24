@@ -5,11 +5,13 @@ import { IconPill, PageHeadline } from "@/components/page-headline";
 import { INVITATION_DAYS, listInvitations } from "@/operations/invitations";
 import { isAllowed, permissionToManage } from "@/operations/permissions";
 import { roleNames, roles } from "@/operations/roles";
+import { listStaff } from "@/operations/staff";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
 import { InvitationList, type InvitationRow } from "./invitation-list";
 import { InviteForm } from "./invite-form";
+import { StaffList } from "./staff-list";
 
 export const metadata: Metadata = { title: "Staff" };
 
@@ -26,7 +28,11 @@ export default async function StaffPage() {
   if (!isAllowed(actor, "staff:manage")) return <NotAllowed actor={actor} />;
 
   const dependencies = getDependencies();
-  const invitations = await listInvitations(dependencies, actor);
+  const [staff, invitations] = await Promise.all([
+    listStaff(dependencies, actor),
+    listInvitations(dependencies, actor),
+  ]);
+  const allowedRoles = roles.filter((role) => isAllowed(actor, permissionToManage(role)));
   const now = dependencies.clock.now().getTime();
 
   const rows = invitations.map(({ id, email, role, status, invitedBy, expiresAt, canChange }) => {
@@ -42,11 +48,14 @@ export default async function StaffPage() {
         <IconPill icon={UserPlus} tone="inverse" /> store
       </PageHeadline>
       <BentoGrid>
+        <Card title="Staff" className="sm:col-span-2 lg:col-span-4">
+          <StaffList staff={staff} roles={allowedRoles} />
+        </Card>
         <Card title="Invite someone" className="sm:col-span-2">
           <p className="text-muted-foreground">
             They get an email with a link to join, which works once, for {INVITATION_DAYS} days.
           </p>
-          <InviteForm roles={roles.filter((role) => isAllowed(actor, permissionToManage(role)))} />
+          <InviteForm roles={allowedRoles} />
         </Card>
         <Card title="Invitations" className="sm:col-span-2">
           {rows.length === 0 ? (

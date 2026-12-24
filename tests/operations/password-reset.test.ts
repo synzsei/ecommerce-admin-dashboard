@@ -9,10 +9,11 @@ import {
   resetPassword,
 } from "@/operations/password-reset";
 import { RefusedError } from "@/operations/refused-error";
+import { deactivate, maySignIn, reactivate } from "@/operations/staff";
 import { test } from "../support/operations";
 import { owner } from "../support/people";
 import { canSignIn, signIn } from "../support/sign-in";
-import { deactivate, readToken, setUpFernway } from "../support/store";
+import { join, readToken, setUpFernway } from "../support/store";
 
 const password = "a brand new password";
 
@@ -145,16 +146,44 @@ test("asking again sends another link, but only after five minutes, and the firs
 
 test("a Deactivated Staff Member cannot reset their way back in", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);
+  const bo = await join(dependencies, ada, "owner");
   dependencies.clock.set(new Date("2026-03-10T09:00:00Z"));
   await requestPasswordReset(dependencies, owner.email);
   const sentBefore = readToken(dependencies, owner.email);
 
-  await deactivate(dependencies, ada);
+  await deactivate(dependencies, bo, ada.id);
 
   await expectClosed(dependencies, sentBefore, /not a link we know/);
   dependencies.clock.set(new Date("2026-03-10T09:30:00Z"));
+  const before = dependencies.email.messages.length;
   await requestPasswordReset(dependencies, owner.email);
-  expect(dependencies.email.messages).toHaveLength(1);
+  expect(dependencies.email.messages).toHaveLength(before);
+});
+
+test("deactivating someone works while they are resetting their password", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const cleo = await join(dependencies, ada, "support");
+  // Spread over the time that a reset takes, because one round could go well by luck.
+  for (const delay of [0, 20, 40, 60, 80, 100]) {
+    dependencies.clock.set(new Date(dependencies.clock.now().getTime() + 5 * 60 * 1000));
+    await requestPasswordReset(dependencies, cleo.email);
+    const token = readToken(dependencies, cleo.email);
+    await signIn(dependencies, { email: cleo.email, password: "a long password" });
+
+    const resetting = resetPassword(dependencies, { token, password: "a long password" });
+    await setTimeout(delay);
+    const [deactivating, outcome] = await Promise.allSettled([
+      deactivate(dependencies, ada, cleo.id),
+      resetting,
+    ]);
+
+    expect(deactivating, `after ${delay} ms`).toMatchObject({ status: "fulfilled" });
+    if (outcome.status === "rejected") expect(outcome.reason).toBeInstanceOf(RefusedError);
+    expect(await maySignIn(dependencies, cleo.id)).toBe(false);
+    await reactivate(dependencies, ada, cleo.id);
+  }
 });
 
 test("changing the password makes a link that was sent before stop working", async ({

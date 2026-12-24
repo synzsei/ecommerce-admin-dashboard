@@ -1,4 +1,6 @@
+import { ne, or } from "drizzle-orm";
 import { z } from "zod";
+import { recordActivity } from "./activity";
 import { cornerRadii, themePresets, type DefaultAppearance } from "./appearance";
 import type { Dependencies } from "./dependencies";
 import { requirePermission } from "./permissions";
@@ -29,11 +31,20 @@ export async function readDefaultAppearance(
 
 /** Changes what new Staff Members start with. Everyone who is already there keeps their own. */
 export async function changeDefaultAppearance(
-  { db }: Dependencies,
+  { db, clock }: Dependencies,
   actor: StaffMember,
   input: DefaultAppearance,
 ) {
   requirePermission(actor, "appearance:set-default");
   const { preset, radius } = defaultAppearanceInput.parse(input);
-  await db.update(store).set({ defaultThemePreset: preset, defaultCornerRadius: radius });
+  await db.transaction(async (tx) => {
+    const changed = await tx
+      .update(store)
+      .set({ defaultThemePreset: preset, defaultCornerRadius: radius })
+      .where(or(ne(store.defaultThemePreset, preset), ne(store.defaultCornerRadius, radius)))
+      .returning({ id: store.id });
+    if (changed.length === 0) return;
+    const what = { kind: "default-appearance-changed", preset, radius } as const;
+    await recordActivity({ db: tx, clock }, actor, what);
+  });
 }

@@ -8,6 +8,7 @@ import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
+import { SelectField } from "@/components/select-field";
 import { StatusDot } from "@/components/status-dot";
 import { TabPills } from "@/components/tab-pills";
 import { TextField } from "@/components/text-field";
@@ -67,6 +68,10 @@ export default async function BuildingBlocksPage() {
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
           <NewPasswordField label="New password" />
+          <SelectField label="Select">
+            <option>First option</option>
+            <option>Second option</option>
+          </SelectField>
           <ExampleChoice />
         </Card>
         <Card title="Figure" className="sm:col-span-2">

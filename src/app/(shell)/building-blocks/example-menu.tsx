@@ -9,6 +9,7 @@ import {
   MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuSeparator,
   MenuTrigger,
 } from "@/components/menu";
 
@@ -23,6 +24,7 @@ export function ExampleMenu() {
       <MenuContent>
         <MenuLabel>A label</MenuLabel>
         <MenuItem>An item</MenuItem>
+        <MenuSeparator />
         <MenuRadioGroup label="Example choice" value={choice} onChange={setChoice}>
           <MenuRadioItem value="first">First choice</MenuRadioItem>
           <MenuRadioItem value="second">Second choice</MenuRadioItem>

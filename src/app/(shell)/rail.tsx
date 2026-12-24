@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, UsersRound, type LucideIcon } from "lucide-react";
+import { LayoutGrid, ScrollText, UsersRound, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { isAllowed, type Permission } from "@/operations/permissions";
 import type { StaffMember } from "@/operations/staff-member";
@@ -17,6 +17,7 @@ type RailPage = { href: string; label: string; icon: LucideIcon; permission?: Pe
 const pages: RailPage[] = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/staff", label: "Staff", icon: UsersRound, permission: "staff:manage" },
+  { href: "/activity", label: "Activity Log", icon: ScrollText, permission: "activity:view" },
 ];
 
 type RailProps = { storeName: string; actor: StaffMember };

@@ -1,10 +1,8 @@
-import { eq } from "drizzle-orm";
 import type { Dependencies } from "@/operations/dependencies";
 import { acceptInvitation, inviteStaffMember } from "@/operations/invitations";
 import type { Role } from "@/operations/roles";
 import { setUpStore } from "@/operations/set-up-store";
 import type { StaffMember } from "@/operations/staff-member";
-import { staffMember } from "@/server/db/schema";
 import { owner } from "./people";
 import type { createInbox } from "./stand-ins";
 
@@ -34,9 +32,4 @@ export async function join(dependencies: DependenciesWithInbox, inviter: StaffMe
     name: "Cleo Hart",
     password: "a long password",
   });
-}
-
-/** Until there is an operation for this, which #15 adds, it is written straight to the database. */
-export async function deactivate({ db, clock }: Dependencies, { id }: StaffMember) {
-  await db.update(staffMember).set({ deactivatedAt: clock.now() }).where(eq(staffMember.id, id));
 }
