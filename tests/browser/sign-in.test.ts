@@ -78,10 +78,16 @@ test("the auth endpoints offer nothing that bypasses store operations", async ({
   await signIn(page, owner);
   await expect(page).toHaveURL("/");
 
-  const response = await page.request.post("/api/auth/update-user", {
-    data: { image: "https://images.test/changed" },
-    headers: { origin: baseURL! },
-  });
-
-  expect(response.status()).toBe(404);
+  for (const [path, data] of [
+    ["update-user", { image: "https://images.test/changed" }],
+    ["two-factor/enable", { password: owner.password }],
+    ["two-factor/generate-backup-codes", { password: owner.password }],
+    ["two-factor/disable", { password: owner.password }],
+  ] as const) {
+    const response = await page.request.post(`/api/auth/${path}`, {
+      data,
+      headers: { origin: baseURL! },
+    });
+    expect(response.status(), path).toBe(404);
+  }
 });

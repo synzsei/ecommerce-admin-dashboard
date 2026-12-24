@@ -4,6 +4,7 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { roleNames } from "@/operations/roles";
 import { listSessions } from "@/operations/sessions";
+import { isTwoFactorOn } from "@/operations/two-factor";
 import { requireSignedIn } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { DashboardTabs } from "../dashboard-tabs";
@@ -11,6 +12,7 @@ import { NameForm } from "./name-form";
 import { PasswordForm } from "./password-form";
 import { PhotoForm } from "./photo-form";
 import { SessionList } from "./session-list";
+import { TwoFactorSettings } from "./two-factor-settings";
 
 export const metadata: Metadata = { title: "Your profile" };
 
@@ -30,7 +32,10 @@ function describeTimeSince(milliseconds: number) {
 export default async function ProfilePage() {
   const { actor, sessionId } = await requireSignedIn();
   const dependencies = getDependencies();
-  const sessions = await listSessions(dependencies, actor);
+  const [sessions, isTwoFactorOnNow] = await Promise.all([
+    listSessions(dependencies, actor),
+    isTwoFactorOn(dependencies, actor),
+  ]);
   const now = dependencies.clock.now().getTime();
 
   const rows = sessions.map(({ id, device, lastUsedAt }) => ({
@@ -67,7 +72,10 @@ export default async function ProfilePage() {
           <p className="text-muted-foreground">Changing it signs you out everywhere else.</p>
           <PasswordForm email={actor.email} />
         </Card>
-        <Card title="Where you are signed in" className="sm:col-span-2">
+        <Card title="Two-factor sign-in" className="sm:col-span-2">
+          <TwoFactorSettings isOn={isTwoFactorOnNow} email={actor.email} />
+        </Card>
+        <Card title="Where you are signed in" className="sm:col-span-2 lg:col-span-4">
           <SessionList sessions={rows} />
         </Card>
       </BentoGrid>

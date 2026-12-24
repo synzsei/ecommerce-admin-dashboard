@@ -4,6 +4,7 @@ import { test } from "../support/operations";
 import { owner } from "../support/people";
 import { signIn } from "../support/sign-in";
 import { join, setUpFernway } from "../support/store";
+import { setTime } from "../support/time";
 
 const laptop =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
@@ -15,12 +16,6 @@ const cleo = { email: "support@fernway.test", password: "a long password" };
 afterEach(() => {
   vi.useRealTimers();
 });
-
-/** Moves the time for sign-in, which has a clock of its own, as well as for operations. */
-function setTime(dependencies: { clock: { set(moment: Date): void } }, moment: Date) {
-  vi.useFakeTimers({ toFake: ["Date"], now: moment });
-  dependencies.clock.set(moment);
-}
 
 test("sessions show their device and last use, the one used last first", async ({
   dependencies,

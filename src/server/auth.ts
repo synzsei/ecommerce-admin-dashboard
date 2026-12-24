@@ -1,10 +1,11 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { verifyPassword } from "better-auth/crypto";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { eq } from "drizzle-orm";
 import { PASSWORD_LENGTH } from "@/operations/password";
-import { passwordOf } from "@/operations/set-password";
+import { codeRequestsOf, passwordOf } from "@/operations/set-password";
 import { maySignIn } from "@/operations/staff";
 import type { StaffMember } from "@/operations/staff-member";
 import { getAddress, deploymentAddresses } from "./address";
@@ -13,10 +14,6 @@ import * as schema from "./db/schema";
 import { getDependencies } from "./dependencies";
 import { requireEnv } from "./env";
 
-/**
- * Checks a password again once its session exists. Without that, whoever signs in with the old
- * password while it is being changed could get a session just after the others were ended.
- */
 async function isPasswordOf(db: Database, staffMemberId: string, password: string) {
   const [found] = await db
     .select({ hash: schema.account.password })
@@ -26,6 +23,35 @@ async function isPasswordOf(db: Database, staffMemberId: string, password: strin
     .for("share");
   return found?.hash ? verifyPassword({ hash: found.hash, password }) : false;
 }
+
+/**
+ * Checks a password again once its session exists, or the request for a code. Without that, whoever
+ * signs in with the old password while it is being changed could get one just after the others were
+ * ended. It is a plugin because it has to come after two-factor, which replaces the session.
+ */
+const checkPasswordAgain = (db: Database) =>
+  ({
+    id: "check-password-again",
+    hooks: {
+      after: [
+        {
+          matcher: ({ path }) => path === "/sign-in/email",
+          handler: createAuthMiddleware(async ({ body, context }) => {
+            if (context.returned instanceof APIError) return;
+            const [person] = await db
+              .select({ id: schema.staffMember.id })
+              .from(schema.staffMember)
+              .where(eq(schema.staffMember.email, body.email.toLowerCase()));
+            if (!person || (await isPasswordOf(db, person.id, body.password))) return;
+            const created = context.newSession?.session.id;
+            if (created) await db.delete(schema.session).where(eq(schema.session.id, created));
+            await db.delete(schema.verification).where(codeRequestsOf(person.id));
+            throw new APIError("UNAUTHORIZED", { message: "The password was just changed." });
+          }),
+        },
+      ],
+    },
+  }) satisfies BetterAuthPlugin;
 
 type AuthSettings = { baseURL: string; trustedOrigins?: string[]; secret: string };
 
@@ -41,15 +67,12 @@ export function createAuth(db: Database, settings: AuthSettings) {
       minPasswordLength: PASSWORD_LENGTH.min,
       maxPasswordLength: PASSWORD_LENGTH.max,
     },
-    hooks: {
-      after: createAuthMiddleware(async ({ path, body, context }) => {
-        if (path !== "/sign-in/email" || !context.newSession) return;
-        const { session, user } = context.newSession;
-        if (await isPasswordOf(db, user.id, body.password)) return;
-        await db.delete(schema.session).where(eq(schema.session.id, session.id));
-        throw new APIError("UNAUTHORIZED", { message: "The password was just changed." });
-      }),
-    },
+    plugins: [
+      // Only asks for codes. Turning that on and off are store operations. It would also let a
+      // browser ask to be trusted and skip the code next time, so that trust ends at once.
+      twoFactor({ trustDeviceMaxAge: 0 }),
+      checkPasswordAgain(db),
+    ],
     // Records when a session was last used, though not again within these seconds.
     session: { updateAge: 5 * 60 },
     user: {

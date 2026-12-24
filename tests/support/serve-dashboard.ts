@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { owner, latecomer } from "./people";
 import { assertPostgresVersion, createDatabase } from "./postgres";
+import { testSecret } from "./secret";
 
 await assertPostgresVersion();
 const database = await createDatabase({ name: process.env.DASHBOARD_DATABASE });
@@ -16,7 +17,7 @@ const imageFolder = await mkdtemp(join(tmpdir(), "dashboard-images-"));
 const env = {
   ...process.env,
   DATABASE_URL: database.url,
-  BETTER_AUTH_SECRET: "only-used-by-browser-tests-0123456789",
+  BETTER_AUTH_SECRET: testSecret,
   EMAIL_DELIVERY: "log",
   IMAGE_STORAGE: "folder",
   IMAGE_FOLDER: imageFolder,

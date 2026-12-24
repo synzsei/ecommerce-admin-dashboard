@@ -37,7 +37,7 @@ export const store = pgTable(
 export const role = pgEnum("role", roles);
 
 /*
- * The next four tables belong to Better Auth (ADR 0001), which calls a Staff Member a "user".
+ * The next five tables belong to Better Auth (ADR 0001), which calls a Staff Member a "user".
  * Property names must match Better Auth's field names.
  */
 
@@ -52,6 +52,7 @@ export const staffMember = pgTable("staff_member", {
   themePreset: themePreset().notNull(),
   cornerRadius: cornerRadius().notNull(),
   mode: mode().notNull().default(initialAppearance.mode),
+  twoFactorEnabled: boolean().notNull().default(false),
   /** Since when they are Deactivated. Empty for everyone who may sign in. */
   deactivatedAt: moment(),
   createdAt: moment().notNull(),
@@ -109,6 +110,21 @@ export const verification = pgTable(
   },
   (table) => [index().on(table.identifier)],
 );
+
+/** How a Staff Member who turned on two-factor sign-in proves it is them. Everyone else has no row. */
+export const twoFactor = pgTable("two_factor", {
+  id: text().primaryKey(),
+  userId: text("staff_member_id")
+    .notNull()
+    .unique()
+    .references(() => staffMember.id, { onDelete: "cascade" }),
+  /** Both encrypted, because whoever reads this table could otherwise make codes. */
+  secret: text().notNull(),
+  backupCodes: text().notNull(),
+  verified: boolean().notNull().default(true),
+  failedVerificationCount: integer().notNull().default(0),
+  lockedUntil: moment(),
+});
 
 /** An Invitation is pending until it is accepted, revoked or past its expiry. */
 export const invitation = pgTable(

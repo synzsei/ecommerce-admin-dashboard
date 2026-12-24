@@ -1,4 +1,5 @@
 import { attachDatabasePool } from "@vercel/functions";
+import { symmetricEncrypt } from "better-auth/crypto";
 import type { Dependencies } from "@/operations/dependencies";
 import { getAddress } from "./address";
 import { connectToDatabase } from "./db/database";
@@ -28,6 +29,7 @@ export function getDependencies(): Dependencies {
     clock: { now: () => new Date() },
     email: { send: sendEmail },
     images: { save: saveImage, remove: removeImage },
+    encrypt: (text) => symmetricEncrypt({ key: requireEnv("BETTER_AUTH_SECRET"), data: text }),
     addressOf: (path) => new URL(path, getAddress()).href,
   };
   return dependencies;

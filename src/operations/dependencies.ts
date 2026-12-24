@@ -18,6 +18,8 @@ export type Dependencies = {
   clock: Clock;
   email: EmailSender;
   images: ImageStorage;
+  /** Hides a text from whoever reads the database. Only signing in can read it back. */
+  encrypt: (text: string) => Promise<string>;
   /** The full address of a page, for links in emails. The path starts with a slash. */
   addressOf: (path: string) => string;
 };

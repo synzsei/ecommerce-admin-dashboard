@@ -49,16 +49,19 @@ To run the setup script without questions, give it `STORE_NAME`, `OWNER_NAME`, `
 
 ## Settings
 
-| Name                 | What it is                                                                                                    |
-| -------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`       | The Postgres database                                                                                         |
-| `BETTER_AUTH_SECRET` | Signs session cookies; at least 32 random characters                                                          |
-| `BETTER_AUTH_URL`    | The address the app is reached at, such as `http://localhost:3000`. Links in emails start with it             |
-| `EMAIL_DELIVERY`     | `log` writes emails to the terminal, links included; `resend` sends them through [Resend](https://resend.com) |
-| `RESEND_API_KEY`     | Only for `resend`: a key that may send emails                                                                 |
-| `EMAIL_FROM`         | Only for `resend`: the sender, at a domain verified with Resend                                               |
-| `IMAGE_STORAGE`      | `folder` keeps uploaded images on this computer; `blob` in [Vercel Blob](https://vercel.com/docs/vercel-blob) |
-| `IMAGE_FOLDER`       | Only for `folder`: which one                                                                                  |
+| Name                 | What it is                                                                                                      |
+| -------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`       | The Postgres database                                                                                           |
+| `BETTER_AUTH_SECRET` | Signs session cookies and encrypts two-factor keys; at least 32 random characters. See below before changing it |
+| `BETTER_AUTH_URL`    | The address the app is reached at, such as `http://localhost:3000`. Links in emails start with it               |
+| `EMAIL_DELIVERY`     | `log` writes emails to the terminal, links included; `resend` sends them through [Resend](https://resend.com)   |
+| `RESEND_API_KEY`     | Only for `resend`: a key that may send emails                                                                   |
+| `EMAIL_FROM`         | Only for `resend`: the sender, at a domain verified with Resend                                                 |
+| `IMAGE_STORAGE`      | `folder` keeps uploaded images on this computer; `blob` in [Vercel Blob](https://vercel.com/docs/vercel-blob)   |
+| `IMAGE_FOLDER`       | Only for `folder`: which one                                                                                    |
+
+Changing `BETTER_AUTH_SECRET` signs everyone out. Whoever has two-factor sign-in on can then no longer
+sign in at all, because their key and backup codes were encrypted with the old one.
 
 On Vercel, each of these is set separately for Production and for Preview, as described below. Vercel
 itself provides `VERCEL_ENV`, `VERCEL_BRANCH_URL` and `VERCEL_URL`, which give a preview its address,
@@ -167,10 +170,12 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   follows from there.
 - `src/server`: the database, email, image storage, sign-in
   ([Better Auth](docs/adr/0001-self-hosted-better-auth.md)) and the real dependencies that operations run with.
+- `src/operations/two-factor.ts`: turning two-factor sign-in on and off. Better Auth's plugin only asks
+  for the codes and limits wrong ones, so what this stores is in the plugin's format.
 - `src/operations/image-input.ts`: which images may be uploaded, for whatever they are of. An operation
   passes the file's content through `readImage` before it saves it.
 - `src/app/api/auth`: the one HTTP endpoint, besides `src/app/images`, which only serves images kept in
-  a folder. Signing in and out goes through Better Auth here, rather
+  a folder. Signing in, codes included, and out goes through Better Auth here, rather
   than through Server Actions, so that its limit on repeated attempts applies. Anything else Better
   Auth could serve is refused.
 - `tests/operations`: nearly all tests. Each gets an empty database, and stand-ins for email, image
