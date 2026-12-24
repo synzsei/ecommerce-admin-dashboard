@@ -6,8 +6,8 @@ import { useActionState } from "react";
 import { settle } from "@/app/outcome";
 import { authClient } from "@/app/auth-client";
 import { Button, buttonStyle } from "@/components/button";
+import { NewPasswordField } from "@/components/new-password-field";
 import { TextField } from "@/components/text-field";
-import { PASSWORD_LENGTH } from "@/operations/password";
 import { accept } from "./actions";
 
 type AcceptFormProps = { token: string; email: string; storeName: string };
@@ -61,15 +61,7 @@ export function AcceptForm({ token, email, storeName }: AcceptFormProps) {
         required
         defaultValue={attempt.name}
       />
-      <TextField
-        label={`Password, at least ${PASSWORD_LENGTH.min} characters`}
-        type="password"
-        name="password"
-        autoComplete="new-password"
-        required
-        minLength={PASSWORD_LENGTH.min}
-        maxLength={PASSWORD_LENGTH.max}
-      />
+      <NewPasswordField label="Password" name="password" />
       <p role="alert" className="text-error empty:hidden">
         {attempt.problem}
       </p>

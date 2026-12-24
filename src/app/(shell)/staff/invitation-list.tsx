@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
-import { settle, type Outcome } from "@/app/outcome";
+import { useChange } from "@/app/use-change";
 import { Button } from "@/components/button";
+import { ChangeMessage } from "@/components/change-message";
 import { StatusDot } from "@/components/status-dot";
 import type { InvitationStatus } from "@/operations/invitations";
 import { resend, revoke } from "./actions";
@@ -25,28 +25,11 @@ export type InvitationRow = {
 };
 
 export function InvitationList({ invitations }: { invitations: InvitationRow[] }) {
-  const [isPending, startTransition] = useTransition();
-  const [message, setMessage] = useState<{ text: string; isProblem: boolean }>();
-  const messageRef = useRef<HTMLParagraphElement>(null);
-
-  // The button that was pressed may be gone, so what happened to it takes the focus.
-  useEffect(() => messageRef.current?.focus(), [message]);
-
-  function change(work: () => Promise<Outcome>, done: string) {
-    startTransition(async () => {
-      const { problem } = await settle(work());
-      startTransition(() => setMessage({ text: problem ?? done, isProblem: Boolean(problem) }));
-    });
-  }
+  const { isPending, result, change } = useChange();
 
   return (
     <>
-      {message && (
-        <p ref={messageRef} tabIndex={-1} className="flex items-center gap-2 wrap-anywhere">
-          <StatusDot tone={message.isProblem ? "error" : "success"} />
-          {message.text}
-        </p>
-      )}
+      <ChangeMessage result={result} />
       <ul className="flex flex-col">
         {invitations.map(({ id, email, status, details, canChange }) => (
           <li

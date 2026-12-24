@@ -32,7 +32,7 @@ export function StaffMenu({ actor }: { actor: StaffMember }) {
       <Menu>
         <MenuTrigger>
           <RailButton label={actor.name}>
-            <Avatar name={actor.name} />
+            <Avatar name={actor.name} image={actor.image} />
           </RailButton>
         </MenuTrigger>
         <MenuContent>

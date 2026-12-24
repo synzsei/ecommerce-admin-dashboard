@@ -22,10 +22,12 @@ export function createInbox() {
 
 export function createImageStorage() {
   const images = new Map<string, Parameters<ImageStorage["save"]>[0]>();
+  let saved = 0;
   return {
     images,
     async save(image) {
-      const url = `https://images.test/${images.size + 1}`;
+      // Counted apart from what is left, so that no address is ever used again.
+      const url = `https://images.test/${++saved}`;
       images.set(url, image);
       return { url };
     },

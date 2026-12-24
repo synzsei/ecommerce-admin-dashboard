@@ -1,14 +1,15 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { desc, eq, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
+import { createToken, hashToken } from "./link-token";
 import { isAllowed, permissionToManage, requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
 import { roleNames, roles, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
-import { emailInput, passwordInput } from "./staff-member-input";
+import { emailInput, nameInput, passwordInput } from "./staff-member-input";
 import type { Transaction } from "@/server/db/database";
 import { invitation, staffMember } from "@/server/db/schema";
 
@@ -19,7 +20,7 @@ const invitationInput = z.object({ email: emailInput, role: z.enum(roles) });
 
 const acceptanceInput = z.object({
   token: z.string(),
-  name: z.string().trim().min(1, "Enter your name."),
+  name: nameInput,
   password: passwordInput,
 });
 
@@ -45,17 +46,13 @@ const reasonsClosed: Record<Exclude<InvitationStatus, "pending">, string> = {
   expired: `This Invitation has expired. Invitations work for ${INVITATION_DAYS} days.`,
 };
 
-function hashToken(token: string) {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-/** A new link, which works from now until it expires. Only the email holds the token itself. */
+/** A new link, which works from now until it expires. */
 function createLink({ clock }: Dependencies) {
-  const token = randomBytes(32).toString("base64url");
+  const { token, tokenHash } = createToken();
   const sentAt = clock.now();
   const expiresAt = new Date(sentAt);
   expiresAt.setUTCDate(expiresAt.getUTCDate() + INVITATION_DAYS);
-  return { token, stored: { tokenHash: hashToken(token), sentAt, expiresAt } };
+  return { token, stored: { tokenHash, sentAt, expiresAt } };
 }
 
 type InvitationEmail = { to: string; role: Role; token: string };

@@ -10,6 +10,7 @@ import { addStaffMember } from "@/operations/add-staff-member";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
+import { requestPasswordReset } from "@/operations/password-reset";
 import type { Role } from "@/operations/roles";
 import { connectToDatabase, type Database } from "@/server/db/database";
 import { owner } from "./people";
@@ -54,6 +55,7 @@ export const test = base.extend<
   {
     addStaff: (person?: NewStaffMember) => Promise<Person>;
     invite: (role: Role) => Promise<{ email: string; path: string }>;
+    askForReset: (person: Person) => Promise<string>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -105,6 +107,15 @@ export const test = base.extend<
       const { email } = newPerson();
       await inviteStaffMember(dependencies, inviter, { email, role });
       return { email, path: `/invitation/${readToken(dependencies, email)}` };
+    });
+  },
+
+  /** Emails this person a link to reset their password. Returns the page that it leads to. */
+  askForReset: async ({ db }, provide) => {
+    await provide(async ({ email }) => {
+      const dependencies = withStandIns(db);
+      await requestPasswordReset(dependencies, email);
+      return `/reset-password/${readToken(dependencies, email)}`;
     });
   },
 });

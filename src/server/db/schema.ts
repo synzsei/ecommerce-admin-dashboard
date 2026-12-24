@@ -50,6 +50,8 @@ export const staffMember = pgTable("staff_member", {
   themePreset: themePreset().notNull(),
   cornerRadius: cornerRadius().notNull(),
   mode: mode().notNull().default(initialAppearance.mode),
+  /** Since when this Staff Member is Deactivated, if they are. */
+  deactivatedAt: moment(),
   createdAt: moment().notNull(),
   updatedAt: moment().notNull(),
 });
@@ -130,3 +132,14 @@ export const invitation = pgTable(
       .where(sql`${table.acceptedAt} is null and ${table.revokedAt} is null`),
   ],
 );
+
+/** The one link with which a Staff Member can choose a new password. Using it removes it. */
+export const passwordReset = pgTable("password_reset", {
+  staffMemberId: text()
+    .primaryKey()
+    .references(() => staffMember.id, { onDelete: "cascade" }),
+  /** Only the emailed link holds the token itself, as with Invitations. */
+  tokenHash: text().notNull().unique("password_reset_token_hash_unique"),
+  sentAt: moment().notNull(),
+  expiresAt: moment().notNull(),
+});

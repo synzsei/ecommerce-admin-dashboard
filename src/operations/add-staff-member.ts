@@ -6,7 +6,7 @@ import type { StaffMember } from "./staff-member";
 import type { Transaction } from "@/server/db/database";
 import { account, staffMember } from "@/server/db/schema";
 
-type NewStaffMember = Omit<StaffMember, "id"> & { password: string };
+type NewStaffMember = Omit<StaffMember, "id" | "image"> & { password: string };
 
 /**
  * Adds a Staff Member, who starts with the Store's default appearance.
@@ -18,7 +18,7 @@ export async function addStaffMember(
   { password, ...person }: NewStaffMember,
 ): Promise<StaffMember> {
   const now = clock.now();
-  const added: StaffMember = { id: randomUUID(), ...person };
+  const added: StaffMember = { id: randomUUID(), image: null, ...person };
   const { preset, radius } = await readDefaultAppearance(db);
 
   await db.insert(staffMember).values({
