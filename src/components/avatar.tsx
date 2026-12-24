@@ -1,7 +1,6 @@
 import clsx from "clsx";
-import Image from "next/image";
+import { StoredImage } from "./stored-image";
 
-/** In pixels, for choosing how large an image to load. */
 const sizes = {
   small: { pixels: 36, className: "size-9 text-sm" },
   large: { pixels: 112, className: "size-28 font-display text-4xl" },
@@ -17,13 +16,9 @@ export function Avatar({ name, image, size = "small" }: AvatarProps) {
   const { pixels, className } = sizes[size];
   if (image) {
     return (
-      <Image
+      <StoredImage
         src={image}
-        alt=""
-        width={pixels}
-        height={pixels}
-        // Images from a folder are for working locally, and need a session to be seen.
-        unoptimized={image.startsWith("/")}
+        pixels={pixels}
         className={clsx("shrink-0 rounded-full object-cover", className)}
       />
     );

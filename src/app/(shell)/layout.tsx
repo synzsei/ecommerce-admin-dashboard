@@ -1,3 +1,4 @@
+import { StoreLogo } from "@/components/store-logo";
 import { getStore } from "@/operations/get-store";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
@@ -18,12 +19,21 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       >
         Skip to content
       </a>
-      <Rail storeName={store.name} actor={actor} />
+      <Rail store={store} actor={actor} />
       <main
         id="content"
         tabIndex={-1}
         className="mx-auto flex max-w-7xl flex-col gap-8 px-3 pt-8 pb-28 focus:outline-none md:pt-12 md:pr-6 md:pb-8 md:pl-28"
       >
+        <p className="-mb-4 flex min-w-0 items-center gap-3 font-medium">
+          {store.logo && (
+            // On wider screens it is in the rail.
+            <span className="md:hidden">
+              <StoreLogo logo={store.logo} />
+            </span>
+          )}
+          <span className="min-w-0 wrap-anywhere">{store.name}</span>
+        </p>
         {children}
       </main>
     </AppearanceProvider>

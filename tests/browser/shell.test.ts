@@ -94,8 +94,10 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
   for (const stop of [
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
+    main.getByRole("link", { name: "Categories" }),
     main.getByRole("link", { name: "Staff" }),
     main.getByRole("link", { name: "Activity Log" }),
+    main.getByRole("link", { name: "Store Settings" }),
     modeButton,
     page.getByRole("button", { name: person.name }),
     tabs.getByRole("link", { name: "Overview" }),
@@ -175,6 +177,17 @@ test.describe("on a phone 360 px wide", () => {
     const bar = (await page.getByRole("banner").boundingBox())!;
     expect(bar.width).toBeGreaterThan(300);
     expect(bar.y).toBeGreaterThan(600);
+
+    // Side by side within the bar, each large enough to touch.
+    const icons = await page.getByRole("banner").locator("a, button").all();
+    let end = bar.x;
+    for (const icon of icons) {
+      const box = (await icon.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(end);
+      end = box.x + box.width;
+    }
+    expect(end).toBeLessThan(bar.x + bar.width);
 
     const cards = await page.getByRole("heading", { level: 2 }).all();
     const boxes = await Promise.all(cards.map(async (card) => (await card.boundingBox())!));

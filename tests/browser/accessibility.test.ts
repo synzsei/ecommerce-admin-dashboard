@@ -146,7 +146,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.goto("/building-blocks");
         const stops = await page
           // A group of radio buttons is one stop.
-          .locator("a, button:enabled, select, input:not([type=radio]), input:checked")
+          .locator("a, button:enabled, select, textarea, input:not([type=radio]), input:checked")
           .count();
         for (let stop = 0; stop < stops; stop++) {
           await page.keyboard.press("Tab");
@@ -155,7 +155,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         }
       });
 
-      test(`the open menus are accessible in ${preset}`, async ({ page, addStaff }) => {
+      test(`the open menus and dialog are accessible in ${preset}`, async ({ page, addStaff }) => {
         const person = await addStaff({ appearance: { preset } });
         await arriveAs(page, person);
 
@@ -166,6 +166,11 @@ for (const colorScheme of ["light", "dark"] as const) {
           await expectAccessible(page, { except: ["region"] });
           await page.keyboard.press("Escape");
         }
+
+        await page.goto("/building-blocks");
+        await page.getByRole("button", { name: "Dialog" }).click();
+        await expect(page.getByRole("dialog", { name: "A question" })).toBeVisible();
+        await expectAccessible(page);
       });
     }
   });

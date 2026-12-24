@@ -14,19 +14,14 @@ import {
   listActivityPeople,
   type ActivityFilter,
 } from "@/operations/activity";
+import { getStore } from "@/operations/get-store";
 import { isAllowed } from "@/operations/permissions";
-import { STORE_TIME_ZONE } from "@/operations/time-zone";
+import { describeTimeZone, formatMoment } from "@/operations/time-zone";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
 
 export const metadata: Metadata = { title: "Activity Log" };
-
-const momentFormat = new Intl.DateTimeFormat("en-US", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: STORE_TIME_ZONE,
-});
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
@@ -60,7 +55,8 @@ export default async function ActivityPage({
   const { staffMemberId, from, to, page = 1 } = filter;
   const isNarrowed = Boolean(staffMemberId || from || to);
   const dependencies = getDependencies();
-  const [{ entries, hasOlder }, people] = await Promise.all([
+  const [{ timeZone }, { entries, hasOlder }, people] = await Promise.all([
+    getStore(dependencies, actor),
     listActivity(dependencies, actor, filter),
     listActivityPeople(dependencies, actor),
   ]);
@@ -90,7 +86,7 @@ export default async function ActivityPage({
           <TextField label="To" type="date" name="to" defaultValue={to} />
           <Button type="submit">Show</Button>
         </Form>
-        <p className="text-muted-foreground">Days and times are in {STORE_TIME_ZONE}.</p>
+        <p className="text-muted-foreground">Days and times are in {describeTimeZone(timeZone)}.</p>
         {entries.length === 0 && (
           <p>{isNarrowed || page > 1 ? "Nothing matches." : "Nothing has been changed yet."}</p>
         )}
@@ -106,7 +102,7 @@ export default async function ActivityPage({
                   <p className="text-muted-foreground">by {by}</p>
                 </div>
                 <time dateTime={at.toISOString()} className="text-muted-foreground">
-                  {momentFormat.format(at)}
+                  {formatMoment(at, timeZone)}
                 </time>
               </li>
             ))}

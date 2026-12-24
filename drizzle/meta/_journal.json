@@ -47,15 +47,29 @@
     {
       "idx": 6,
       "version": "7",
-      "when": 1798124214647,
-      "tag": "0006_two_factor",
+      "when": 1798124207615,
+      "tag": "0006_categories",
       "breakpoints": true
     },
     {
       "idx": 7,
       "version": "7",
-      "when": 1798125669599,
-      "tag": "0007_wrong_password",
+      "when": 1798129701697,
+      "tag": "0007_store_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798131974907,
+      "tag": "0008_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798133092710,
+      "tag": "0009_wrong_password",
       "breakpoints": true
     }
   ]

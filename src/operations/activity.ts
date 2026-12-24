@@ -3,13 +3,29 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { presetNames, radiusNames, type DefaultAppearance } from "./appearance";
 import type { Dependencies } from "./dependencies";
+import { readStore } from "./get-store";
 import { requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
-import { STORE_TIME_ZONE } from "./time-zone";
 import type { Transaction } from "@/server/db/database";
 import { activity, staffMember } from "@/server/db/schema";
+
+/** The Store Settings that are typed or chosen, as entries call them. */
+const settingNames = {
+  name: "Store's name",
+  email: "Store's email address",
+  phone: "Store's phone number",
+  address: "Store's address",
+  currency: "currency",
+  timeZone: "time zone",
+  taxRate: "tax rate",
+  shippingFee: "shipping fee",
+  lowStockThreshold: "low-stock threshold",
+  salesTarget: "Sales Target",
+};
+export type Setting = keyof typeof settingNames;
+export const settings = Object.keys(settingNames) as Setting[];
 
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
@@ -24,7 +40,20 @@ export type Activity =
   | { kind: "invitation-resent"; email: string }
   | { kind: "invitation-revoked"; email: string }
   | { kind: "invitation-accepted"; role: Role }
-  | ({ kind: "default-appearance-changed" } & DefaultAppearance);
+  | ({ kind: "default-appearance-changed" } & DefaultAppearance)
+  /** In words such as "$4.90", because the currency may be another by the time it is read. */
+  | { kind: "setting-changed"; setting: Setting; from: string | null; to: string | null }
+  | { kind: "logo-changed" }
+  | { kind: "logo-removed" }
+  | { kind: "category-created"; name: string }
+  | { kind: "category-renamed"; from: string; to: string }
+  | { kind: "category-deleted"; name: string };
+
+function describeSetting(name: string, from: string | null, to: string | null) {
+  if (from === null) return `Set the ${name} to ${to}`;
+  if (to === null) return `Removed the ${name}, which was ${from}`;
+  return `Changed the ${name} from ${from} to ${to}`;
+}
 
 /** What happened, in words. The person is the Staff Member it happened to, if there is one. */
 function describe(what: Activity, person: string | null) {
@@ -45,6 +74,18 @@ function describe(what: Activity, person: string | null) {
       return `Accepted an Invitation and joined as ${roleNames[what.role]}`;
     case "default-appearance-changed":
       return `Changed the look for new staff to ${presetNames[what.preset]} with ${radiusNames[what.radius]} corners`;
+    case "setting-changed":
+      return describeSetting(settingNames[what.setting], what.from, what.to);
+    case "logo-changed":
+      return "Changed the Store's logo";
+    case "logo-removed":
+      return "Removed the Store's logo";
+    case "category-created":
+      return `Created the Category ${what.name}`;
+    case "category-renamed":
+      return `Renamed the Category ${what.from} to ${what.to}`;
+    case "category-deleted":
+      return `Deleted the Category ${what.name}`;
   }
 }
 
@@ -89,8 +130,8 @@ export const activityFilterInput = z.object({
 export type ActivityFilter = z.infer<typeof activityFilterInput>;
 
 /** The moment a day of the Store begins, or one that many days later. */
-const startOf = (day: string, daysLater = 0) =>
-  sql`(${day}::date + ${daysLater}::int)::timestamp at time zone ${STORE_TIME_ZONE}`;
+const startOf = (timeZone: string, day: string, daysLater = 0) =>
+  sql`(${day}::date + ${daysLater}::int)::timestamp at time zone ${timeZone}`;
 
 /** What Staff Members changed, the latest first. */
 export async function listActivity(
@@ -100,6 +141,7 @@ export async function listActivity(
 ) {
   requirePermission(actor, "activity:view");
   const { staffMemberId, from, to, page = 1 } = activityFilterInput.parse(filter);
+  const { timeZone } = await readStore(db);
   const person = alias(staffMember, "person");
   const found = await db
     .select({
@@ -115,8 +157,8 @@ export async function listActivity(
     .where(
       and(
         staffMemberId ? eq(activity.staffMemberId, staffMemberId) : undefined,
-        from ? gte(activity.at, startOf(from)) : undefined,
-        to ? lt(activity.at, startOf(to, 1)) : undefined,
+        from ? gte(activity.at, startOf(timeZone, from)) : undefined,
+        to ? lt(activity.at, startOf(timeZone, to, 1)) : undefined,
       ),
     )
     .orderBy(desc(activity.at), desc(activity.id))
