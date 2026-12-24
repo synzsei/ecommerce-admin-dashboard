@@ -151,11 +151,11 @@ test("Invitations are listed with how they stand, the one sent last first", asyn
   dependencies.clock.set(new Date("2026-03-08T12:00:00Z"));
   const invitations = await listInvitations(dependencies, ada);
 
-  expect(invitations.map(({ email, status }) => [email, status])).toEqual([
-    ["pending@fernway.test", "pending"],
-    ["accepted@fernway.test", "accepted"],
-    ["revoked@fernway.test", "revoked"],
-    ["expired@fernway.test", "expired"],
+  expect(invitations.map(({ email, status, canChange }) => [email, status, canChange])).toEqual([
+    ["pending@fernway.test", "pending", true],
+    ["accepted@fernway.test", "accepted", false],
+    ["revoked@fernway.test", "revoked", false],
+    ["expired@fernway.test", "expired", true],
   ]);
   expect(invitations[0]).toMatchObject({
     role: "manager",
@@ -224,7 +224,12 @@ test("an Admin can invite anyone but an Owner, and cannot touch an Owner's Invit
 
   const invitations = await listInvitations(dependencies, admin);
   expect(invitations.map(({ email }) => email)).not.toContain("owner-2@fernway.test");
-  expect(invitations).toContainEqual(expect.objectContaining({ id, status: "pending" }));
+  expect(invitations).toContainEqual(
+    expect.objectContaining({ id, status: "pending", canChange: false }),
+  );
+  await expect(
+    inviteStaffMember(dependencies, admin, { email: cleosEmail, role: "support" }),
+  ).rejects.toThrow(/Ask an Owner to revoke it/);
 });
 
 test.for(["manager", "support"] as const)(
@@ -278,6 +283,21 @@ test("an address has one Invitation at a time, until it is revoked", async ({ de
   await invite("manager");
   const token = readToken(dependencies, cleosEmail);
   expect(await findInvitation(dependencies, token)).toMatchObject({ role: "manager" });
+});
+
+test("someone who is just joining cannot be invited again", async ({ dependencies }) => {
+  const ada = await setUpFernway(dependencies);
+  await inviteStaffMember(dependencies, ada, { email: cleosEmail, role: "support" });
+  const token = readToken(dependencies, cleosEmail);
+
+  const [accepting, inviting] = await Promise.allSettled([
+    acceptInvitation(dependencies, { token, ...cleo }),
+    inviteStaffMember(dependencies, ada, { email: cleosEmail, role: "manager" }),
+  ]);
+
+  expect(accepting.status).toBe("fulfilled");
+  expect(inviting).toMatchObject({ status: "rejected", reason: expect.any(RefusedError) });
+  expect(dependencies.email.messages).toHaveLength(1);
 });
 
 test("an Invitation whose email cannot be sent is not kept", async ({ dependencies }) => {

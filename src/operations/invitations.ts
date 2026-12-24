@@ -4,7 +4,7 @@ import { z } from "zod";
 import { addStaffMember } from "./add-staff-member";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
-import { permissionToManage, requirePermission } from "./permissions";
+import { isAllowed, permissionToManage, requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
 import { roleNames, roles, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
@@ -34,6 +34,9 @@ function statusOf(
   if (revokedAt) return "revoked";
   return clock.now() < expiresAt ? "pending" : "expired";
 }
+
+/** Whether an Invitation can still be resent or revoked. An expired one can. */
+const isUnused = ({ acceptedAt, revokedAt }: StoredInvitation) => !acceptedAt && !revokedAt;
 
 /** Why an Invitation can no longer be used. */
 const reasonsClosed: Record<Exclude<InvitationStatus, "pending">, string> = {
@@ -76,6 +79,17 @@ async function sendInvitation(
   });
 }
 
+/** Says what to do about the unused Invitation that this address already has. */
+async function describeEarlierInvitation(tx: Transaction, actor: StaffMember, email: string) {
+  const sent = await tx.select().from(invitation).where(eq(invitation.email, email));
+  const earlier = sent.find(isUnused);
+  return new RefusedError(
+    earlier && !isAllowed(actor, permissionToManage(earlier.role))
+      ? "This address already has an Invitation to become an Owner. Ask an Owner to revoke it."
+      : "This address already has an Invitation. Resend or revoke that one.",
+  );
+}
+
 /** Emails someone an offer to become a Staff Member with a Role. */
 export async function inviteStaffMember(
   dependencies: Dependencies,
@@ -93,9 +107,7 @@ export async function inviteStaffMember(
       .values({ id: randomUUID(), email, role, invitedBy: actor.id, ...stored })
       .onConflictDoNothing()
       .returning({ id: invitation.id });
-    if (added.length === 0) {
-      throw new RefusedError("This address already has an Invitation. Resend or revoke that one.");
-    }
+    if (added.length === 0) throw await describeEarlierInvitation(tx, actor, email);
     // Only now, because the insert waits for anyone who is just accepting an earlier Invitation.
     if ((await tx.$count(staffMember, eq(staffMember.email, email))) > 0) {
       throw new RefusedError("This address already belongs to a Staff Member.");
@@ -120,6 +132,8 @@ export async function listInvitations({ db, clock }: Dependencies, actor: StaffM
     status: statusOf(stored, { clock }),
     invitedBy,
     expiresAt: stored.expiresAt,
+    /** Whether the acting Staff Member may resend and revoke it. */
+    canChange: isUnused(stored) && isAllowed(actor, permissionToManage(stored.role)),
   }));
 }
 

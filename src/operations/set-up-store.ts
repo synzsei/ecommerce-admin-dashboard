@@ -15,7 +15,7 @@ const storeSetupInput = z.object({
 });
 
 /*
- * These are the only operations without an acting Staff Member, because there is none yet.
+ * These operations have no acting Staff Member, because there is none yet.
  * Only the setup script may call them.
  */
 

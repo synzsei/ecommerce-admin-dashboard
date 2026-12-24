@@ -1,16 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState } from "react";
-import { unexpectedProblem } from "@/app/outcome";
+import { settle } from "@/app/outcome";
 import { authClient } from "@/app/auth-client";
-import { Button } from "@/components/button";
+import { Button, buttonStyle } from "@/components/button";
 import { TextField } from "@/components/text-field";
 import { PASSWORD_LENGTH } from "@/operations/password";
 import { accept } from "./actions";
 
 type AcceptFormProps = { token: string; email: string; storeName: string };
-type Attempt = { name: string; problem?: string };
+/** Has joined, but could not be signed in. */
+type Attempt = { name: string; problem?: string; hasJoined?: boolean };
+
+async function signIn(credentials: { email: string; password: string }) {
+  try {
+    const { error } = await authClient.signIn.email(credentials);
+    return !error;
+  } catch {
+    // Better Auth throws when it is out of reach.
+    return false;
+  }
+}
 
 export function AcceptForm({ token, email, storeName }: AcceptFormProps) {
   const router = useRouter();
@@ -19,18 +31,24 @@ export function AcceptForm({ token, email, storeName }: AcceptFormProps) {
   async function join(_previous: Attempt, form: FormData): Promise<Attempt> {
     const name = String(form.get("name"));
     const password = String(form.get("password"));
-    try {
-      const { problem } = await accept({ token, name, password });
-      if (problem) return { name, problem };
-    } catch {
-      return { name, problem: unexpectedProblem };
-    }
+    const { problem } = await settle(accept({ token, name, password }));
+    if (problem) return { name, problem };
 
-    // They have joined by now, so if this fails they can still sign in themselves.
-    const { error } = await authClient.signIn.email({ email, password });
-    router.replace(error ? "/sign-in" : "/");
+    if (!(await signIn({ email, password }))) return { name, hasJoined: true };
+    router.replace("/");
     router.refresh();
     return { name };
+  }
+
+  if (attempt.hasJoined) {
+    return (
+      <div role="status" className="flex flex-col items-start gap-4">
+        <p>You have joined {storeName}. Sign in with the password you just chose.</p>
+        <Link href="/sign-in" className={buttonStyle()}>
+          Sign in
+        </Link>
+      </div>
+    );
   }
 
   return (

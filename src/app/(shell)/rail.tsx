@@ -24,7 +24,9 @@ type RailProps = { storeName: string; actor: StaffMember };
 /** The dark icon rail, which becomes a bottom bar on phones. */
 export function Rail({ storeName, actor }: RailProps) {
   const pathname = usePathname();
-  const openPages = pages.filter(({ permission }) => !permission || isAllowed(actor, permission));
+  const allowedPages = pages.filter(
+    ({ permission }) => !permission || isAllowed(actor, permission),
+  );
 
   return (
     <header className="surface-ink fixed inset-x-3 bottom-3 z-10 flex items-center gap-1 rounded-card p-3 ring-4 ring-background md:inset-y-3 md:right-auto md:w-18 md:flex-col">
@@ -36,7 +38,7 @@ export function Rail({ storeName, actor }: RailProps) {
       </span>
       <nav aria-label="Main" className="flex-1">
         <ul className="flex gap-1 md:flex-col">
-          {openPages.map(({ href, label, icon: Icon }) => (
+          {allowedPages.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <RailLink href={href} label={label} isOpen={href === pathname}>
                 <Icon aria-hidden className="size-5" />

@@ -95,7 +95,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly.
-  Server Actions make changes through `attempt`, which turns a refusal into words for the form.
+  A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
+  into words for the form.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

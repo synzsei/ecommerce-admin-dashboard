@@ -106,7 +106,7 @@ export const verification = pgTable(
   (table) => [index().on(table.identifier)],
 );
 
-/** An Invitation is open until it is accepted, revoked or past its expiry. */
+/** An Invitation is pending until it is accepted, revoked or past its expiry. */
 export const invitation = pgTable(
   "invitation",
   {

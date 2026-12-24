@@ -29,17 +29,10 @@ export default async function StaffPage() {
   const invitations = await listInvitations(dependencies, actor);
   const now = dependencies.clock.now().getTime();
 
-  const rows = invitations.map(({ id, email, role, status, invitedBy, expiresAt }) => {
+  const rows = invitations.map(({ id, email, role, status, invitedBy, expiresAt, canChange }) => {
     const details = [roleNames[role], `invited by ${invitedBy}`];
     if (status === "pending") details.push(describeTimeLeft(expiresAt.getTime() - now));
-    const isOver = status === "accepted" || status === "revoked";
-    return {
-      id,
-      email,
-      status,
-      details: details.join(", "),
-      canChange: !isOver && isAllowed(actor, permissionToManage(role)),
-    } satisfies InvitationRow;
+    return { id, email, status, details: details.join(", "), canChange } satisfies InvitationRow;
   });
 
   return (

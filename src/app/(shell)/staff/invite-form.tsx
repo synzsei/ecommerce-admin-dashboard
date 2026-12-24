@@ -2,8 +2,8 @@
 
 import { Boxes, Crown, Headset, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useState } from "react";
-import { unexpectedProblem } from "@/app/outcome";
+import { useState, useTransition } from "react";
+import { settle } from "@/app/outcome";
 import { Button } from "@/components/button";
 import { ChoiceGroup } from "@/components/choice-group";
 import { StatusDot } from "@/components/status-dot";
@@ -18,33 +18,38 @@ const roleIcons: Record<Role, LucideIcon> = {
   support: Headset,
 };
 
-type Attempt = { email: string; sentTo?: string; problem?: string };
+// The Role that may do least comes first, so that nobody gets more by oversight.
+const blank = { email: "", role: "support" as Role };
 
 /** Offers only the Roles that the acting Staff Member may invite someone to. */
 export function InviteForm({ roles }: { roles: Role[] }) {
-  // The Role that may do least, so that nobody gets more by oversight.
-  const [role, setRole] = useState<Role>("support");
-  const [attempt, action, isPending] = useActionState(send, { email: "" });
+  const [invitation, setInvitation] = useState(blank);
+  const [result, setResult] = useState<{ sentTo?: string; problem?: string }>({});
+  const [isPending, startTransition] = useTransition();
 
-  async function send(_previous: Attempt, form: FormData): Promise<Attempt> {
-    const email = String(form.get("email"));
-    try {
-      const { problem } = await invite({ email, role });
-      return problem ? { email, problem } : { email: "", sentTo: email };
-    } catch {
-      return { email, problem: unexpectedProblem };
-    }
+  // Not a form action: after one, React resets the form, and the Role on screen would no longer be
+  // the one that is sent.
+  function submit(event: React.SubmitEvent) {
+    event.preventDefault();
+    startTransition(async () => {
+      const { problem } = await settle(invite(invitation));
+      startTransition(() => {
+        setResult(problem ? { problem } : { sentTo: invitation.email });
+        // Unless the next one was already being filled in meanwhile.
+        if (!problem) setInvitation((current) => (current === invitation ? blank : current));
+      });
+    });
   }
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form onSubmit={submit} className="flex flex-col gap-4">
       <TextField
         label="Email"
         type="email"
-        name="email"
         autoComplete="off"
         required
-        defaultValue={attempt.email}
+        value={invitation.email}
+        onChange={(event) => setInvitation({ ...invitation, email: event.target.value })}
       />
       <ChoiceGroup
         label="Role"
@@ -52,8 +57,8 @@ export function InviteForm({ roles }: { roles: Role[] }) {
           const Icon = roleIcons[role];
           return { value: role, label: roleNames[role], sample: <Icon className="size-5" /> };
         })}
-        value={role}
-        onChange={setRole}
+        value={invitation.role}
+        onChange={(role) => setInvitation({ ...invitation, role })}
       />
       <Link href="/roles" className="self-start py-1 underline">
         See what each Role can do
@@ -63,16 +68,16 @@ export function InviteForm({ roles }: { roles: Role[] }) {
           {isPending ? "Sending…" : "Send Invitation"}
         </Button>
         <p role="status" className="flex items-center gap-2 wrap-anywhere empty:hidden">
-          {attempt.sentTo && !isPending && (
+          {result.sentTo && !isPending && (
             <>
               <StatusDot tone="success" />
-              Sent to {attempt.sentTo}.
+              Sent to {result.sentTo}.
             </>
           )}
         </p>
       </div>
       <p role="alert" className="text-error empty:hidden">
-        {!isPending && attempt.problem}
+        {!isPending && result.problem}
       </p>
     </form>
   );

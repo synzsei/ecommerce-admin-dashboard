@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { buttonStyle } from "@/components/button";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { SignedOutPage } from "@/components/signed-out-page";
 import { findInvitation } from "@/operations/invitations";
 import { roleNames } from "@/operations/roles";
 import { getDependencies } from "@/server/dependencies";
@@ -16,7 +17,7 @@ export default async function InvitationPage({ params }: PageProps<"/invitation/
   const found = await findInvitation(getDependencies(), token);
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-3">
+    <SignedOutPage>
       {found.isOpen ? (
         <>
           <PageHeadline>
@@ -43,6 +44,6 @@ export default async function InvitationPage({ params }: PageProps<"/invitation/
           </Link>
         </>
       )}
-    </main>
+    </SignedOutPage>
   );
 }

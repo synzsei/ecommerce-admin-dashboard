@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { unexpectedProblem, type Outcome } from "@/app/outcome";
+import { settle, type Outcome } from "@/app/outcome";
 import { Button } from "@/components/button";
 import { StatusDot } from "@/components/status-dot";
 import type { InvitationStatus } from "@/operations/invitations";
@@ -34,7 +34,7 @@ export function InvitationList({ invitations }: { invitations: InvitationRow[] }
 
   function change(work: () => Promise<Outcome>, done: string) {
     startTransition(async () => {
-      const { problem } = await work().catch(() => ({ problem: unexpectedProblem }));
+      const { problem } = await settle(work());
       startTransition(() => setMessage({ text: problem ?? done, isProblem: Boolean(problem) }));
     });
   }
