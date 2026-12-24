@@ -3,17 +3,22 @@ import { cornerRadii, themePresets, type DefaultAppearance } from "./appearance"
 import type { Dependencies } from "./dependencies";
 import { requirePermission } from "./permissions";
 import type { StaffMember } from "./staff-member";
+import type { Database, Transaction } from "@/server/db/database";
 import { store } from "@/server/db/schema";
 
-const defaultAppearanceInput = z.object({
+export const defaultAppearanceInput = z.object({
   preset: z.enum(themePresets),
   radius: z.enum(cornerRadii),
 });
 
 /** What new Staff Members start with. */
-export async function getDefaultAppearance(
-  { db }: Dependencies,
-  _actor: StaffMember,
+export async function getDefaultAppearance({ db }: Dependencies, _actor: StaffMember) {
+  return readDefaultAppearance(db);
+}
+
+/** For operations that need it halfway through a transaction. */
+export async function readDefaultAppearance(
+  db: Database | Transaction,
 ): Promise<DefaultAppearance> {
   const [found] = await db
     .select({ preset: store.defaultThemePreset, radius: store.defaultCornerRadius })

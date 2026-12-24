@@ -1,15 +1,12 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { cornerRadii, modes, themePresets, type Appearance } from "./appearance";
+import { modes, type Appearance } from "./appearance";
+import { defaultAppearanceInput } from "./default-appearance";
 import type { Dependencies } from "./dependencies";
 import type { StaffMember } from "./staff-member";
 import { staffMember } from "@/server/db/schema";
 
-const appearanceChanges = z.object({
-  preset: z.enum(themePresets).optional(),
-  radius: z.enum(cornerRadii).optional(),
-  mode: z.enum(modes).optional(),
-});
+const appearanceChanges = defaultAppearanceInput.extend({ mode: z.enum(modes) }).partial();
 
 /** How the dashboard looks to the acting Staff Member. */
 export async function getAppearance({ db }: Dependencies, actor: StaffMember): Promise<Appearance> {

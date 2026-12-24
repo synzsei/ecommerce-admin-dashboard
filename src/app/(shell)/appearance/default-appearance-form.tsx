@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/button";
 import { Card } from "@/components/card";
-import { SaveOutcome, type Saving } from "@/components/save-outcome";
+import { SaveOutcome, useSaving } from "@/components/save-outcome";
 import type { DefaultAppearance } from "@/operations/appearance";
 import { saveDefaultAppearance } from "./actions";
 import { CornerRadiusChoice, ThemePresetChoice } from "./look-choices";
@@ -11,22 +11,15 @@ import { CornerRadiusChoice, ThemePresetChoice } from "./look-choices";
 /** What new Staff Members start with. Not previewed: the page shows the Owner's own look. */
 export function DefaultAppearanceForm({ saved }: { saved: DefaultAppearance }) {
   const [chosen, setChosen] = useState(saved);
-  const [saving, setSaving] = useState<Saving>("not started");
+  const [lastSaved, setLastSaved] = useState(saved);
+  const { saving, submit, startOver } = useSaving(async () => {
+    await saveDefaultAppearance(chosen);
+    setLastSaved(chosen);
+  });
 
   function choose(changes: Partial<DefaultAppearance>) {
-    setSaving("not started");
+    startOver();
     setChosen({ ...chosen, ...changes });
-  }
-
-  async function submit(event: React.SubmitEvent) {
-    event.preventDefault();
-    setSaving("under way");
-    try {
-      await saveDefaultAppearance(chosen);
-      setSaving("done");
-    } catch {
-      setSaving("failed");
-    }
   }
 
   return (
@@ -51,7 +44,7 @@ export function DefaultAppearanceForm({ saved }: { saved: DefaultAppearance }) {
           </Button>
           <SaveOutcome
             saving={saving}
-            hasUnsaved={chosen.preset !== saved.preset || chosen.radius !== saved.radius}
+            hasUnsaved={chosen.preset !== lastSaved.preset || chosen.radius !== lastSaved.radius}
             done="Saved. New Staff Members start with this look."
             failed="The look for new staff was not saved. Try again."
           />

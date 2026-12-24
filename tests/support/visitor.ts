@@ -1,8 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { expect, test as base, type Page } from "@playwright/test";
+import {
+  expect,
+  test as base,
+  type BrowserContext,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
 import { addStaffMember } from "@/operations/add-staff-member";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
-import { changeAppearance } from "@/operations/change-appearance";
+import { changeAppearance } from "@/operations/own-appearance";
 import type { StaffMember } from "@/operations/staff-member";
 import { connectToDatabase, type Database } from "@/server/db/database";
 import { owner } from "./people";
@@ -19,13 +25,34 @@ type Person = typeof owner;
 
 let visitors = 0;
 
+/** A new address for each visit, because repeated sign-ins from one are limited. */
+const visitFromNewAddress = (workerIndex: number) => ({
+  "x-forwarded-for": `10.0.${workerIndex}.${++visitors}`,
+});
+
 export const test = base.extend<
-  { addStaff: (person?: NewStaffMember) => Promise<Person> },
+  {
+    addStaff: (person?: NewStaffMember) => Promise<Person>;
+    openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
+  },
   { db: Database }
 >({
-  /** Each test visits from its own address, because repeated sign-ins from one are limited. */
   extraHTTPHeaders: async ({}, provide, { workerIndex }) => {
-    await provide({ "x-forwarded-for": `10.0.${workerIndex}.${++visitors}` });
+    await provide(visitFromNewAddress(workerIndex));
+  },
+
+  /** An empty page in a browser that shares nothing with the test's own. */
+  openOnAnotherDevice: async ({ browser }, provide, { workerIndex }) => {
+    const contexts: BrowserContext[] = [];
+    await provide(async (options) => {
+      const context = await browser.newContext({
+        extraHTTPHeaders: visitFromNewAddress(workerIndex),
+        ...options,
+      });
+      contexts.push(context);
+      return context.newPage();
+    });
+    await Promise.all(contexts.map((context) => context.close()));
   },
 
   db: [

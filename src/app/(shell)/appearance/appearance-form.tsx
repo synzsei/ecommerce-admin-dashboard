@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Button } from "@/components/button";
 import { BentoGrid, Card } from "@/components/card";
 import { ChoiceGroup } from "@/components/choice-group";
-import { SaveOutcome, type Saving } from "@/components/save-outcome";
+import { SaveOutcome, useSaving } from "@/components/save-outcome";
 import { modes, type Appearance } from "@/operations/appearance";
 import { useAppearance } from "../appearance-provider";
 import { modeChoices } from "../mode-choices";
@@ -13,25 +13,14 @@ import { CornerRadiusChoice, ThemePresetChoice } from "./look-choices";
 /** How the dashboard looks to the acting Staff Member. The page itself is the preview. */
 export function AppearanceForm() {
   const { shown, hasUnsaved, preview, discardPreview, save } = useAppearance();
-  const [saving, setSaving] = useState<Saving>("not started");
+  const { saving, submit, startOver } = useSaving(() => save(shown));
 
   // Leaving the page without saving undoes the preview.
   useEffect(() => discardPreview, [discardPreview]);
 
   function choose(changes: Partial<Appearance>) {
-    setSaving("not started");
+    startOver();
     preview(changes);
-  }
-
-  async function submit(event: React.SubmitEvent) {
-    event.preventDefault();
-    setSaving("under way");
-    try {
-      await save(shown);
-      setSaving("done");
-    } catch {
-      setSaving("failed");
-    }
   }
 
   return (

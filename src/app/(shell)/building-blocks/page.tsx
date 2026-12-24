@@ -4,6 +4,7 @@ import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
 import { StatusDot } from "@/components/status-dot";
 import { TabPills } from "@/components/tab-pills";
@@ -94,6 +95,18 @@ export default async function BuildingBlocksPage() {
           <p className="text-muted-foreground">For two related measures, side by side.</p>
         </Card>
       </BentoGrid>
+      {/* On the backdrop, where a form's own Save button is. */}
+      <div className="flex flex-wrap items-center gap-6">
+        {(["not started", "under way", "done", "failed"] as const).map((saving) => (
+          <SaveOutcome
+            key={saving}
+            saving={saving}
+            hasUnsaved={saving === "not started"}
+            done="Saved"
+            failed="Not saved. Try again."
+          />
+        ))}
+      </div>
     </>
   );
 }

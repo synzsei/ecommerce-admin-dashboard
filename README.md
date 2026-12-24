@@ -81,6 +81,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
   business rules live here. Only setting up the Store has no acting Staff Member. What each Role may
   do is listed in `permissions.ts`; operations ask for a permission, never for a Role.
+  Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
+  call them.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.

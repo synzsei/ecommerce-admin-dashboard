@@ -101,7 +101,7 @@
   --ring: var(--foreground);
 }
 
-/* The same in every Theme Preset, because these colors have a meaning. */
+/* The same in every Theme Preset: colors with a meaning, and a shadow. */
 :root {
   --success: light-dark(#046a4e, #6cdcb4);
   --success-soft: light-dark(#d3f2e6, #0f3a2c);
@@ -175,7 +175,7 @@
   --color-error: var(--error);
   --color-error-soft: var(--error-soft);
 
-  /* Avatars and status dots use rounded-full instead: they stay round at every Corner Radius. */
+  /* Avatars, dots and radio buttons use rounded-full instead: they stay round at every Corner Radius. */
   --radius-card: var(--corner);
   --radius-control: calc(var(--corner) * 0.85);
   --radius-menu: calc(var(--corner) * 0.6);

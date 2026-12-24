@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { arriveAs, test } from "../support/visitor";
 
 /** What a page is drawn with: its backdrop, and the corners of its first card. */
@@ -26,17 +26,21 @@ async function chooseOceanByNight(page: Page) {
 
 const save = (page: Page) => page.getByRole("button", { name: "Save my look" }).click();
 
-async function onAnotherDevice(browser: Browser, address: string, options = {}) {
-  const context = await browser.newContext({
-    extraHTTPHeaders: { "x-forwarded-for": address },
-    ...options,
-  });
-  return context.newPage();
+/** Holds up everything saved from here on, and lets the test decide what comes of it. */
+async function holdSaves(page: Page) {
+  const held: Route[] = [];
+  await page.route("**/*", (route) =>
+    route.request().method() === "POST" ? void held.push(route) : route.fallback(),
+  );
+  return async function next() {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    return held.shift()!;
+  };
 }
 
 test("choices are previewed at once, and once saved they follow to another device", async ({
   page,
-  browser,
+  openOnAnotherDevice,
   addStaff,
 }) => {
   const person = await addStaff();
@@ -49,7 +53,7 @@ test("choices are previewed at once, and once saved they follow to another devic
   await chooseOceanByNight(page);
   expect(await look(page)).toEqual(oceanByNight);
 
-  const other = await onAnotherDevice(browser, "10.3.0.1");
+  const other = await openOnAnotherDevice();
   await arriveAs(other, person);
   expect(await look(other)).toEqual(limeByDay);
 
@@ -111,14 +115,18 @@ test("a choice that could not be saved says so, and can be saved again", async (
   await expect(page.getByText("Saved. This is your look on every device.")).toBeVisible();
 });
 
-test("pages come from the server in the chosen look", async ({ page, browser, addStaff }) => {
+test("pages come from the server in the chosen look", async ({
+  page,
+  openOnAnotherDevice,
+  addStaff,
+}) => {
   const person = await addStaff({
     appearance: { preset: "ocean", radius: "square", mode: "dark" },
   });
   await arriveAs(page, person);
 
   // Without scripts, nothing can correct the look after the page has loaded.
-  const plain = await onAnotherDevice(browser, "10.3.0.2", {
+  const plain = await openOnAnotherDevice({
     javaScriptEnabled: false,
     storageState: await page.context().storageState(),
   });
@@ -167,7 +175,7 @@ test("signing in and out never shows a page in another look", async ({ page, add
 
 test("an Owner sets what new staff start with, and nobody else is offered it", async ({
   page,
-  browser,
+  openOnAnotherDevice,
   addStaff,
 }) => {
   await arriveAs(page, await addStaff());
@@ -176,14 +184,27 @@ test("an Owner sets what new staff start with, and nobody else is offered it", a
   await choose(page, "Default Theme Preset", "Ocean");
   await choose(page, "Default Corner Radius", "Square");
   expect(await look(page)).toEqual(limeByDay);
-  await page.getByRole("button", { name: "Save for new staff" }).click();
+  const saveDefault = page.getByRole("button", { name: "Save for new staff" });
+  await saveDefault.click();
   await expect(page.getByText("Saved. New Staff Members start with this look.")).toBeVisible();
+
+  // A choice made while the last one is being saved is not called saved.
+  const nextSave = await holdSaves(page);
+  await saveDefault.click();
+  const held = await nextSave();
+  await choose(page, "Default Theme Preset", "Mono");
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await held.continue();
+  await saved;
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await page.unrouteAll();
   await page.reload();
   expect(await look(page)).toEqual(limeByDay);
   const defaults = page.getByRole("group", { name: "Default Theme Preset" });
   await expect(defaults.getByRole("radio", { name: "Ocean" })).toBeChecked();
 
-  const newcomer = await onAnotherDevice(browser, "10.3.0.3");
+  const newcomer = await openOnAnotherDevice();
   await arriveAs(newcomer, await addStaff({ role: "admin", appearance: "the Store's default" }));
   expect(await look(newcomer)).toEqual({ ...oceanByNight, backdrop: "rgb(202, 226, 240)" });
   await newcomer.goto("/appearance");
@@ -203,4 +224,70 @@ test("signing out while previewing leaves the preview behind", async ({ page, ad
   await expect(page).toHaveURL("/sign-in");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Sign");
   await expect(page.locator("body")).toHaveCSS("background-color", limeByDay.backdrop);
+});
+
+test("leaving while the look is being saved keeps it on screen", async ({ page, addStaff }) => {
+  await arriveAs(page, await addStaff());
+  await page.goto("/appearance");
+  await chooseOceanByNight(page);
+  const nextSave = await holdSaves(page);
+
+  await save(page);
+  const held = await nextSave();
+  await page.getByRole("link", { name: "Overview" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Managing");
+  expect(await look(page)).toEqual(oceanByNight);
+
+  await held.continue();
+  await page.unrouteAll();
+  await page.waitForLoadState("networkidle");
+  expect(await look(page)).toEqual(oceanByNight);
+  await page.reload();
+  expect(await look(page)).toEqual(oceanByNight);
+});
+
+test("a choice made while the last one is being saved is not called saved", async ({
+  page,
+  addStaff,
+}) => {
+  await arriveAs(page, await addStaff());
+  await page.goto("/appearance");
+  const nextSave = await holdSaves(page);
+
+  await choose(page, "Theme Preset", "Ocean");
+  await save(page);
+  const ownLook = await nextSave();
+  await choose(page, "Theme Preset", "Rose");
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await ownLook.continue();
+  await saved;
+  await page.waitForLoadState("networkidle");
+  await expect(page.getByText("Saved. This is your look")).toHaveCount(0);
+  await expect(page.getByText("Not saved yet")).toBeVisible();
+  await page.unrouteAll();
+  await save(page);
+  await expect(page.getByText("Saved. This is your look on every device.")).toBeVisible();
+});
+
+test("a mode that could not be saved does not undo the one chosen after it", async ({
+  page,
+  addStaff,
+}) => {
+  await arriveAs(page, await addStaff({ appearance: { mode: "light" } }));
+  const nextSave = await holdSaves(page);
+  const rail = page.getByRole("button", { name: "Light or dark" });
+
+  await rail.click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  const first = await nextSave();
+  await rail.click();
+  await page.getByRole("menuitemradio", { name: "Same as device" }).click();
+  await first.abort();
+  const saved = page.waitForResponse((response) => response.request().method() === "POST");
+  await (await nextSave()).continue();
+  await saved;
+  await page.waitForLoadState("networkidle");
+
+  await rail.click();
+  await expect(page.getByRole("menuitemradio", { name: "Same as device" })).toBeChecked();
 });

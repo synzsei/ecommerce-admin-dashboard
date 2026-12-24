@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import type { Appearance, DefaultAppearance } from "@/operations/appearance";
-import { changeAppearance } from "@/operations/change-appearance";
+import { changeAppearance } from "@/operations/own-appearance";
 import { changeDefaultAppearance } from "@/operations/default-appearance";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";

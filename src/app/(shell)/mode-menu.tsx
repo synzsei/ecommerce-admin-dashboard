@@ -9,15 +9,14 @@ import { RailButton } from "./rail-item";
 const label = "Light or dark";
 
 export function ModeMenu() {
-  const { shown, preview, save } = useAppearance();
+  const { shown, save } = useAppearance();
   const ChosenIcon = modeChoices[shown.mode].icon;
 
   async function choose(mode: Mode) {
     try {
       await save({ mode });
     } catch {
-      // It was not saved, so go back to what the next page will show.
-      preview({ mode: shown.mode });
+      // The rail is back to the mode that was saved, which says enough.
     }
   }
 

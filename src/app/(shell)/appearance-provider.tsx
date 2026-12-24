@@ -4,23 +4,27 @@ import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useSt
 import type { Appearance } from "@/operations/appearance";
 import { saveAppearance } from "./appearance/actions";
 
+type Changes = Partial<Appearance>;
+
 type AppearanceControls = {
-  /** What is on screen: what was saved, with the preview over it. */
+  /** What is on screen: what was saved, over it what is being saved, and over that the preview. */
   shown: Appearance;
+  /** Whether the preview has anything that is neither saved nor being saved. */
   hasUnsaved: boolean;
   /** Draws the changes without saving them. */
-  preview: (changes: Partial<Appearance>) => void;
-  /** Goes back to what was saved. */
+  preview: (changes: Changes) => void;
+  /** Goes back to what was saved, or is being saved. */
   discardPreview: () => void;
-  /** Draws the changes at once and saves them. Rejects if that fails, and keeps them as a preview. */
-  save: (changes: Partial<Appearance>) => Promise<void>;
+  /** Draws the changes at once and saves them. If that fails, it stops drawing them and rejects. */
+  save: (changes: Changes) => Promise<void>;
 };
 
 const AppearanceContext = createContext<AppearanceControls | null>(null);
 
-function without(draft: Partial<Appearance>, saved: Appearance): Partial<Appearance> {
-  const entries = Object.entries(draft) as [keyof Appearance, string][];
-  return Object.fromEntries(entries.filter(([part, value]) => value !== saved[part]));
+/** The changes without those for which the test holds. */
+function drop(changes: Changes, test: (part: keyof Appearance) => boolean): Changes {
+  const entries = Object.entries(changes) as [keyof Appearance, string][];
+  return Object.fromEntries(entries.filter(([part]) => !test(part)));
 }
 
 /** The attributes are data-preset, data-radius and data-mode, as in the root layout. */
@@ -35,37 +39,47 @@ type AppearanceProviderProps = { saved: Appearance; children: React.ReactNode };
  * this is the only code that changes the html element, and only after that.
  */
 export function AppearanceProvider({ saved, children }: AppearanceProviderProps) {
-  const [draft, setDraft] = useState<Partial<Appearance>>({});
+  const [previewed, setPreviewed] = useState<Changes>({});
+  // Apart from the preview, because leaving the page discards that but not what is on its way.
+  const [beingSaved, setBeingSaved] = useState<Changes>({});
   const [previouslySaved, setPreviouslySaved] = useState(saved);
   if (saved !== previouslySaved) {
-    // The server drew the page again. What it now has saved is no longer a preview.
+    // The server drew the page again, so what it now has saved is neither of the two any more.
     setPreviouslySaved(saved);
-    setDraft(without(draft, saved));
+    setPreviewed(drop(previewed, (part) => previewed[part] === saved[part]));
+    setBeingSaved(drop(beingSaved, (part) => beingSaved[part] === saved[part]));
   }
 
   const preview = useCallback(
-    (changes: Partial<Appearance>) => setDraft((current) => ({ ...current, ...changes })),
+    (changes: Changes) => setPreviewed((current) => ({ ...current, ...changes })),
     [],
   );
-  const discardPreview = useCallback(() => setDraft({}), []);
-  const save = useCallback(
-    async (changes: Partial<Appearance>) => {
-      preview(changes);
+  const discardPreview = useCallback(() => setPreviewed({}), []);
+  const save = useCallback(async (changes: Changes) => {
+    // Replaces a preview of something else, as when a mode is chosen in the rail.
+    setPreviewed((current) =>
+      drop(current, (part) => part in changes && current[part] !== changes[part]),
+    );
+    setBeingSaved((current) => ({ ...current, ...changes }));
+    try {
       await saveAppearance(changes);
-    },
-    [preview],
-  );
+    } catch (error) {
+      // Only what no later save has replaced.
+      setBeingSaved((current) => drop(current, (part) => current[part] === changes[part]));
+      throw error;
+    }
+  }, []);
 
-  const controls = useMemo(
-    () => ({
-      shown: { ...saved, ...draft },
-      hasUnsaved: Object.keys(without(draft, saved)).length > 0,
+  const controls = useMemo(() => {
+    const kept = { ...saved, ...beingSaved };
+    return {
+      shown: { ...kept, ...previewed },
+      hasUnsaved: Object.keys(drop(previewed, (part) => previewed[part] === kept[part])).length > 0,
       preview,
       discardPreview,
       save,
-    }),
-    [saved, draft, preview, discardPreview, save],
-  );
+    };
+  }, [saved, beingSaved, previewed, preview, discardPreview, save]);
 
   // Before the browser paints, so no other look is seen in between.
   useLayoutEffect(() => {

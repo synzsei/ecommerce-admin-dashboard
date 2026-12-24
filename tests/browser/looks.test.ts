@@ -34,21 +34,17 @@ async function readColors(page: Page) {
 
 for (const mode of ["light", "dark"] as const) {
   test(`every Theme Preset has its own colors in ${mode}, but the same status colors`, async ({
-    browser,
+    openOnAnotherDevice,
     addStaff,
   }) => {
     test.slow();
     const looks = await Promise.all(
-      themePresets.map(async (preset, index) => {
+      themePresets.map(async (preset) => {
         const person = await addStaff({ appearance: { preset, mode } });
-        const context = await browser.newContext({
-          extraHTTPHeaders: { "x-forwarded-for": `10.1.${mode === "dark" ? 1 : 0}.${index}` },
-        });
-        const page = await context.newPage();
+        const page = await openOnAnotherDevice();
         await arriveAs(page, person);
         await page.goto("/building-blocks");
         const colors = await readColors(page);
-        await context.close();
         return colors;
       }),
     );
@@ -100,23 +96,19 @@ async function cornerShortOfRound(found: Locator) {
 }
 
 test("the Corner Radius scales everything together, and leaves avatars and dots round", async ({
-  browser,
+  openOnAnotherDevice,
   addStaff,
 }) => {
   test.slow();
   const steps = await Promise.all(
-    cornerRadii.map(async (radius, index) => {
+    cornerRadii.map(async (radius) => {
       const person = await addStaff({ appearance: { radius } });
-      const context = await browser.newContext({
-        extraHTTPHeaders: { "x-forwarded-for": `10.2.0.${index}` },
-      });
-      const page = await context.newPage();
+      const page = await openOnAnotherDevice();
       await arriveAs(page, person);
       await page.goto("/building-blocks");
       expect(await cornerShortOfRound(page.locator("[data-initials]"))).toBe(0);
       expect(await cornerShortOfRound(page.locator("[data-dot]"))).toBe(0);
       const corners = await readCorners(page);
-      await context.close();
       return corners;
     }),
   );

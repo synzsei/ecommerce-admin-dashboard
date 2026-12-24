@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
+import { readDefaultAppearance } from "./default-appearance";
 import type { Dependencies } from "./dependencies";
 import type { StaffMember } from "./staff-member";
 import type { Transaction } from "@/server/db/database";
-import { account, staffMember, store } from "@/server/db/schema";
+import { account, staffMember } from "@/server/db/schema";
 
 type NewStaffMember = Omit<StaffMember, "id"> & { password: string };
 
@@ -18,12 +19,15 @@ export async function addStaffMember(
 ): Promise<StaffMember> {
   const now = clock.now();
   const added: StaffMember = { id: randomUUID(), ...person };
-  const [defaults] = await db
-    .select({ themePreset: store.defaultThemePreset, cornerRadius: store.defaultCornerRadius })
-    .from(store);
-  if (!defaults) throw new Error("The Store has to exist before its Staff Members.");
+  const { preset, radius } = await readDefaultAppearance(db);
 
-  await db.insert(staffMember).values({ ...added, ...defaults, createdAt: now, updatedAt: now });
+  await db.insert(staffMember).values({
+    ...added,
+    themePreset: preset,
+    cornerRadius: radius,
+    createdAt: now,
+    updatedAt: now,
+  });
   // How Better Auth stores an email and password sign-in.
   await db.insert(account).values({
     id: randomUUID(),

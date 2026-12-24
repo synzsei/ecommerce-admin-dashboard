@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { addStaffMember } from "@/operations/add-staff-member";
-import { changeAppearance, getAppearance } from "@/operations/change-appearance";
+import { changeAppearance, getAppearance } from "@/operations/own-appearance";
 import { changeDefaultAppearance, getDefaultAppearance } from "@/operations/default-appearance";
 import { isAllowed, NotAllowedError } from "@/operations/permissions";
 import { setUpStore } from "@/operations/set-up-store";

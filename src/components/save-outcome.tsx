@@ -1,9 +1,31 @@
+"use client";
+
+import { useState } from "react";
 import { StatusDot } from "./status-dot";
 
-export type Saving = "not started" | "under way" | "done" | "failed";
+type Saving = "not started" | "under way" | "done" | "failed";
+
+/** For a form that saves by calling the function. It is submitted with `submit`. */
+export function useSaving(save: () => Promise<void>) {
+  const [saving, setSaving] = useState<Saving>("not started");
+
+  async function submit(event: React.SubmitEvent) {
+    event.preventDefault();
+    setSaving("under way");
+    try {
+      await save();
+      setSaving("done");
+    } catch {
+      setSaving("failed");
+    }
+  }
+
+  return { saving, submit, startOver: () => setSaving("not started") };
+}
 
 type SaveOutcomeProps = {
   saving: Saving;
+  /** Whether anything was chosen that is not saved, also while something else is being saved. */
   hasUnsaved: boolean;
   /** What to say once it is saved, and when that failed. */
   done: string;
@@ -16,13 +38,13 @@ export function SaveOutcome({ saving, hasUnsaved, done, failed }: SaveOutcomePro
     <>
       <p role="status" className="flex items-center gap-2">
         {saving === "under way" && "Saving…"}
-        {saving === "done" && (
+        {saving === "done" && !hasUnsaved && (
           <>
             <StatusDot tone="success" />
             {done}
           </>
         )}
-        {saving === "not started" && hasUnsaved && (
+        {(saving === "not started" || saving === "done") && hasUnsaved && (
           <>
             <StatusDot tone="warning" />
             Not saved yet
