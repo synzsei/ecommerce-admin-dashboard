@@ -9,7 +9,7 @@ export function MoreMenu({ pages }: { pages: (RailPage & { current: Current })[]
   return (
     <Menu>
       <MenuTrigger>
-        <RailButton label="More pages" isOpen={pages.some(({ current }) => current)}>
+        <RailButton label="More pages" isCurrent={pages.some(({ current }) => current)}>
           <Ellipsis aria-hidden className="size-5" />
         </RailButton>
       </MenuTrigger>

@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { listActivity } from "@/operations/activity";
-import { createCategory, deleteCategory, listCategories } from "@/operations/categories";
+import { deleteCategory } from "@/operations/categories";
 import type { Dependencies } from "@/operations/dependencies";
 import {
   activateProduct,
@@ -17,14 +17,7 @@ import { changeStoreSettings } from "@/operations/store-settings";
 import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
 import { test } from "../support/operations";
-import { join, orderProduct, setUpFernway } from "../support/store";
-
-/** Creates a Category and returns its id. */
-async function addCategory(dependencies: Dependencies, actor: StaffMember, name: string) {
-  await createCategory(dependencies, actor, name);
-  const { rows } = await listCategories(dependencies, actor, { search: name });
-  return rows.find((category) => category.name === name)!.id;
-}
+import { addCategory, join, orderProduct, setUpFernway } from "../support/store";
 
 /** What a Manager fills in for a Product, apart from its Category. */
 const oakTable = {
@@ -322,7 +315,7 @@ test("archiving several Products archives none if one of them is gone", async ({
   const id = await createProduct(dependencies, ada, { ...oakTable, categoryId });
 
   await expect(archiveProducts(dependencies, ada, [id, "made-up"])).rejects.toThrow(
-    "One of these Products no longer exists, so none were archived.",
+    "One of these Products no longer exists, so nothing was changed.",
   );
   await expect(archiveProducts(dependencies, ada, ["made-up"])).rejects.toThrow(
     "This Product no longer exists.",

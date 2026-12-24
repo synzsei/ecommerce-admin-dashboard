@@ -79,6 +79,11 @@ test("a Manager creates a Product, puts it on sale, changes it and deletes it", 
   await expect(page).toHaveURL("/products");
   await search(page, word);
   await expect(status(page)).toHaveText("No Products match.");
+  // Back past the list, and not to the page of what is gone.
+  await page.goBack();
+  await expect(page).toHaveURL("/products");
+  await page.goBack();
+  await expect(page).toHaveURL(/search=/);
 });
 
 test("several Products are archived at once from the list, and one made Active again", async ({
@@ -94,9 +99,18 @@ test("several Products are archived at once from the list, and one made Active a
   await archive.click();
   await expect(page.getByText("Select at least one Product.")).toBeFocused();
   await page.getByRole("checkbox", { name: `Select ${word} 01` }).check();
-  await page.getByRole("checkbox", { name: `Select ${word} 03` }).check();
+  const third = page.getByRole("checkbox", { name: `Select ${word} 03` });
+  let changes = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST") changes++;
+  });
+  await third.focus();
+  await page.keyboard.press("Space");
+  // Browsers take this as pressing the button of the form.
+  await page.keyboard.press("Enter");
   await archive.click();
-  await expect(page.getByText("2 Products were archived.")).toBeFocused();
+  await expect(page.getByText("2 Products are now Archived.")).toBeFocused();
+  expect(changes).toBe(1);
   await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
 
   await page.getByLabel("Product Status").selectOption("Archived");
@@ -141,7 +155,7 @@ test("whoever deletes a Product that has been ordered is offered to archive it i
   await page.getByRole("button", { name: "Delete" }).click();
   await expect(dialog.getByText(refusal)).toBeVisible();
   await dialog.getByRole("button", { name: "Archive instead" }).click();
-  await expect(page.getByText(`${word} 01 was archived.`)).toBeFocused();
+  await expect(page.getByText(`${word} 01 is now Archived.`)).toBeFocused();
   await expect(page.getByText("Archived", { exact: true })).toBeVisible();
 });
 

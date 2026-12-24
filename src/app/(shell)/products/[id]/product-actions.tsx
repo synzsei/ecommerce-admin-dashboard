@@ -6,6 +6,7 @@ import { useChange } from "@/app/use-change";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
 import { Dialog, DialogClose } from "@/components/dialog";
+import { explainWhyKept } from "@/operations/product-status";
 import type { Product } from "@/operations/products";
 import { activate, archive, remove } from "../actions";
 
@@ -16,7 +17,7 @@ export function ProductActions({ product }: ProductActionsProps) {
   const { id, name, status } = product;
   const { isPending, result, change, tell } = useChange();
   const [isDeleting, setIsDeleting] = useState(false);
-  const archived = `${name} was archived.`;
+  const archived = `${name} is now Archived.`;
 
   function finishArchiving() {
     setIsDeleting(false);
@@ -77,12 +78,7 @@ function DeleteQuestion({ product, onArchived }: DeleteQuestionProps) {
     <>
       <ChangeMessage result={result} />
       {!isOrdered && <p>This cannot be undone. Archiving withdraws it from sale but keeps it.</p>}
-      {isOrdered && !result && (
-        <p>
-          {name} has been ordered, so it cannot be deleted.{" "}
-          {isArchived ? "It is archived already." : "Archive it instead."}
-        </p>
-      )}
+      {isOrdered && !result && <p>{explainWhyKept(product)}</p>}
       <div className="flex flex-wrap gap-2">
         {!isOrdered && (
           <Button
@@ -91,7 +87,8 @@ function DeleteQuestion({ product, onArchived }: DeleteQuestionProps) {
               change(
                 () => remove(id),
                 `${name} was deleted.`,
-                () => router.push("/products"),
+                // So that going back does not lead to a page of what is gone.
+                () => router.replace("/products"),
               )
             }
           >
@@ -101,7 +98,7 @@ function DeleteQuestion({ product, onArchived }: DeleteQuestionProps) {
         {isOrdered && !isArchived && (
           <Button
             disabled={isPending}
-            onClick={() => change(() => archive([id]), `${name} was archived.`, onArchived)}
+            onClick={() => change(() => archive([id]), `${name} is now Archived.`, onArchived)}
           >
             Archive instead
           </Button>

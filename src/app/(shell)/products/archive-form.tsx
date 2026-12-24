@@ -10,7 +10,18 @@ const formId = "archive-products";
 
 /** Goes in the row of a Product, and belongs to the ArchiveForm wherever that is on the page. */
 export function SelectProduct({ id, name }: { id: string; name: string }) {
-  return <Checkbox form={formId} name="id" value={id} label={`Select ${name}`} />;
+  return (
+    <Checkbox
+      form={formId}
+      name="id"
+      value={id}
+      label={`Select ${name}`}
+      onKeyDown={(event) => {
+        // Would submit the form, which is out of sight and changes something.
+        if (event.key === "Enter") event.preventDefault();
+      }}
+    />
+  );
 }
 
 /** Archives the Products that are selected in the table. */
@@ -23,7 +34,8 @@ export function ArchiveForm() {
     const ids = new FormData(event.currentTarget).getAll("id").map(String);
     change(
       () => archive(ids),
-      ids.length === 1 ? "1 Product was archived." : `${ids.length} Products were archived.`,
+      // Also true of those that already were.
+      ids.length === 1 ? "1 Product is now Archived." : `${ids.length} Products are now Archived.`,
       () => formRef.current?.reset(),
     );
   }

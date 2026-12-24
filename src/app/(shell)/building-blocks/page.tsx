@@ -145,10 +145,10 @@ export default async function BuildingBlocksPage() {
             <span className="text-error">
               <StatusDot tone="error" /> Error
             </span>
-            <span>
-              <StatusDot tone="neutral" /> Neither
-            </span>
           </p>
+          <div>
+            <StatusDot tone="neutral" /> None of these, in the colors of the Theme Preset
+          </div>
         </Card>
         <Card title="Change messages" className="sm:col-span-2">
           <ChangeMessage result={{ text: "Your name was changed.", isProblem: false }} />

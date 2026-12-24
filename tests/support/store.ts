@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { createCategory, listCategoryChoices } from "@/operations/categories";
 import type { Dependencies } from "@/operations/dependencies";
 import { acceptInvitation, inviteStaffMember } from "@/operations/invitations";
 import { createProduct } from "@/operations/products";
@@ -36,6 +37,13 @@ export async function join(dependencies: DependenciesWithInbox, inviter: StaffMe
     name: "Cleo Hart",
     password: "a long password",
   });
+}
+
+/** Creates a Category and returns its id. */
+export async function addCategory(dependencies: Dependencies, actor: StaffMember, name: string) {
+  await createCategory(dependencies, actor, name);
+  const choices = await listCategoryChoices(dependencies, actor);
+  return choices.find((category) => category.name === name)!.id;
 }
 
 /** Adds a Product that these tests need no more about, with a SKU of its own. Returns its id. */

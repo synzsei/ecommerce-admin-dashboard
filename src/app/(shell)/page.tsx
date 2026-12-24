@@ -12,7 +12,7 @@ export default async function DashboardPage() {
   const dependencies = getDependencies();
   const [store, { total: products }] = await Promise.all([
     getStore(dependencies, actor),
-    listProducts(dependencies, actor),
+    listProducts(dependencies, actor, { status: "active" }),
   ]);
 
   return (
@@ -34,7 +34,7 @@ export default async function DashboardPage() {
           <p>New Orders will wait for you here.</p>
         </Card>
         <Card title="Products">
-          <CardFigure>{products > 0 ? products : "None yet"}</CardFigure>
+          <CardFigure>{products > 0 ? `${products} on sale` : "None on sale yet"}</CardFigure>
           <p className="text-muted-foreground">What the Store sells, with its prices and stock.</p>
         </Card>
         <Card title="Customers" tone="tint">

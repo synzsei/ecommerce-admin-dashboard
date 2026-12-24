@@ -7,7 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 import { addStaffMember } from "@/operations/add-staff-member";
-import { createCategory, listCategories } from "@/operations/categories";
+import { createCategory } from "@/operations/categories";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
@@ -21,7 +21,7 @@ import { readCode } from "./authenticator";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
 import { createClock, createStandIns } from "./stand-ins";
-import { readToken } from "./store";
+import { addCategory, readToken } from "./store";
 
 type NewStaffMember = {
   role?: Role;
@@ -162,14 +162,13 @@ export const test = base.extend<
       const dependencies = withStandIns(db);
       const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
       const word = `Test-${randomUUID().slice(0, 8)}`;
-      await createCategory(dependencies, creator, word);
-      const { rows } = await listCategories(dependencies, creator, { search: word });
+      const categoryId = await addCategory(dependencies, creator, word);
       for (let index = 1; index <= count; index++) {
         const number = String(index).padStart(2, "0");
         await createProduct(dependencies, creator, {
           name: `${word} ${number}`,
           description: "",
-          categoryId: rows[0]!.id,
+          categoryId,
           sku: `${word}-${number}`,
           price: "10",
           compareAtPrice: "",

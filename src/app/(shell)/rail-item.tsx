@@ -40,16 +40,16 @@ export function RailLink({ href, label, current, children }: RailLinkProps) {
 type RailButtonProps = Omit<React.ComponentProps<"button">, "className"> & {
   label: string;
   /** Whether the open page is one that its menu leads to. */
-  isOpen?: boolean;
+  isCurrent?: boolean;
 };
 
 /** An icon in the rail that opens a menu. */
-export function RailButton({ label, isOpen, children, ...props }: RailButtonProps) {
+export function RailButton({ label, isCurrent, children, ...props }: RailButtonProps) {
   return (
     <button
       type="button"
       aria-label={label}
-      className={clsx(itemStyle, isOpen && "surface-primary")}
+      className={clsx(itemStyle, isCurrent && "surface-primary")}
       {...props}
     >
       {children}

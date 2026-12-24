@@ -8,7 +8,7 @@ import { readStore } from "./get-store";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
 import { amountInput, formatMoney, type Currency } from "./money";
 import { requirePermission } from "./permissions";
-import { productStatuses, type ProductStatus } from "./product-status";
+import { explainWhyKept, productStatuses, type ProductStatus } from "./product-status";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { linesOfText, optional, tidyText } from "./text-input";
@@ -85,8 +85,6 @@ export async function listProducts(
     .offset(offset);
   return { rows, ...pages };
 }
-
-export type ListedProduct = Awaited<ReturnType<typeof listProducts>>["rows"][number];
 
 async function readProduct(db: Database | Transaction, id: string) {
   const [found] = await db
@@ -236,7 +234,7 @@ async function setStatus(tx: Transaction, ids: string[], to: ProductStatus): Pro
     throw new RefusedError(
       ids.length === 1
         ? "This Product no longer exists."
-        : "One of these Products no longer exists, so none were archived.",
+        : "One of these Products no longer exists, so nothing was changed.",
     );
   }
   const changed = found.filter(({ from }) => from !== to);
@@ -266,12 +264,9 @@ export async function archiveProducts(
 /** Deletes a Product for good, which only works if it was never ordered. */
 export async function deleteProduct(dependencies: Dependencies, actor: StaffMember, id: string) {
   await changeProducts(dependencies, actor, async (tx) => {
-    const { name, status, isOrdered } = await lockProduct(tx, id);
-    if (isOrdered) {
-      const advice = status === "archived" ? "It is archived already." : "Archive it instead.";
-      throw new RefusedError(`${name} has been ordered, so it cannot be deleted. ${advice}`);
-    }
+    const found = await lockProduct(tx, id);
+    if (found.isOrdered) throw new RefusedError(explainWhyKept(found));
     await tx.delete(product).where(eq(product.id, id));
-    return [{ kind: "product-deleted", name }];
+    return [{ kind: "product-deleted", name: found.name }];
   });
 }
