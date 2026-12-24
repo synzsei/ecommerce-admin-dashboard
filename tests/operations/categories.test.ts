@@ -198,6 +198,8 @@ test("Categories can be searched by part of their name", async ({ dependencies }
 
   expect(await found("TABLE")).toEqual(["Table lamps", "Tableware"]);
   expect(await found(" lamp ")).toEqual(["Table lamps"]);
+  // Written as names are, however it was typed or pasted.
+  expect(await found("Table   lamps")).toEqual(["Table lamps"]);
   // These mean something to a database, but not here.
   expect(await found("%")).toEqual(["100% wool"]);
   expect(await found("_")).toEqual([]);

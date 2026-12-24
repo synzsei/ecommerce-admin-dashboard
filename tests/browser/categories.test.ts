@@ -149,6 +149,54 @@ test("the table works by keyboard, and says how it is sorted", async ({
   await expect(status(page)).toBeFocused();
 });
 
+test("sorting alone does not count as narrowing the list", async ({ page, addStaff }) => {
+  await arriveAs(page, await addStaff());
+
+  await page.goto("/categories?sort=products&direction=desc");
+
+  await expect(status(page)).toContainText("sorted by Products, descending");
+  await expect(page.getByRole("link", { name: "Show everything" })).toHaveCount(0);
+});
+
+test("what is being typed survives sorting, and a search that is still loading", async ({
+  page,
+  db,
+  addStaff,
+  addCategories,
+}) => {
+  const word = await addCategories(2);
+  await arriveAs(page, await addStaff());
+  await page.goto("/categories");
+  const field = page.getByLabel("Search by name");
+
+  await field.fill(word);
+  await header(page, "Name").getByRole("link").click();
+  await expect(status(page)).toContainText("sorted by Name, descending");
+  await expect(field).toHaveValue(word);
+
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`lock table category in access exclusive mode`);
+    await page.getByRole("button", { name: "Show" }).click();
+    await expect(status(page)).toHaveText("Loading…");
+    await field.fill(`${word} 02`);
+  });
+  await expect(names(page)).toHaveText([`${word} 02`, `${word} 01`]);
+  await expect(field).toHaveValue(`${word} 02`);
+});
+
+test("renaming a Category that is gone says so", async ({ page, db, addStaff, addCategories }) => {
+  const word = await addCategories(1);
+  await arriveAs(page, await addStaff());
+  await page.goto(`/categories?search=${word}`);
+  await page.getByRole("button", { name: `Rename ${word} 01` }).click();
+  await db.execute(sql`delete from category where name = ${`${word} 01`}`);
+
+  await page.getByLabel("New name").fill(`${word} 02`);
+  await page.keyboard.press("Enter");
+
+  await expect(page.getByText("This Category no longer exists.")).toBeFocused();
+});
+
 test("the table says when it is loading and when nothing matches", async ({
   page,
   db,

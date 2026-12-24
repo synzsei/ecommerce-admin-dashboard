@@ -1,5 +1,6 @@
 import { asc, count, desc, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
+import { tidyText } from "./text-input";
 import type { Database } from "@/server/db/database";
 
 /** How many rows a list shows at a time. */
@@ -13,12 +14,9 @@ export type Direction = (typeof directions)[number];
  * default, and its own filters, which are optional.
  */
 export const listViewShape = {
-  search: z
-    .string()
-    .trim()
-    .min(1)
-    // Postgres cannot hold it, so nothing contains it.
-    .refine((text) => !text.includes("\0"))
+  search: tidyText
+    // Postgres cannot hold the last one, so nothing contains it.
+    .refine((text) => text !== "" && !text.includes("\0"))
     .optional(),
   direction: z.enum(directions).default("asc"),
   page: z.int().min(1).default(1),

@@ -16,9 +16,9 @@ export function CategoryActions({ id, name }: CategoryActionsProps) {
   const { isPending, change, tell } = useChangeArea();
   const [isRenaming, setIsRenaming] = useState(false);
 
-  function finishRenaming(newName: string) {
+  function finishRenaming(done: string) {
     setIsRenaming(false);
-    tell(`${name} is now called ${newName}.`);
+    tell(done);
   }
 
   return (
@@ -46,7 +46,10 @@ export function CategoryActions({ id, name }: CategoryActionsProps) {
   );
 }
 
-type RenameFormProps = CategoryActionsProps & { onDone: (newName: string) => void };
+type RenameFormProps = CategoryActionsProps & {
+  /** Closes the dialog, and passes on what to say about it. */
+  onDone: (done: string) => void;
+};
 
 /** Says itself why a name was refused, because the rest of the page is behind the dialog. */
 function RenameForm({ id, name, onDone }: RenameFormProps) {
@@ -55,10 +58,11 @@ function RenameForm({ id, name, onDone }: RenameFormProps) {
 
   function submit(event: React.SubmitEvent) {
     event.preventDefault();
+    const done = `${name} is now called ${newName.trim()}.`;
     change(
       () => rename(id, newName),
-      "Renamed.",
-      () => onDone(newName.trim()),
+      done,
+      () => onDone(done),
     );
   }
 

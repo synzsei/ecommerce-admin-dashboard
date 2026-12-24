@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Suspense } from "react";
-import type { ListView } from "@/app/list-view";
+import type { AnyView, ListView } from "@/app/list-view";
 import { ROWS_PER_PAGE, type ListPage } from "@/operations/list-view";
 import { buttonStyle } from "./button";
 import {
@@ -13,25 +13,25 @@ import {
   type TableFilter,
 } from "./table-navigation";
 
-type Column<Row> = {
+type Column<Row, Sort extends string = string> = {
   header: string;
   /** What the operation calls sorting by this column. Without it, the column cannot be sorted. */
-  sort?: string;
+  sort?: Sort;
   /** Numbers line up at the end of the column. Actions need no label on a card. */
-  kind?: "text" | "number" | "actions";
+  kind?: "number" | "actions";
   cell: (row: Row) => React.ReactNode;
 };
 
-type DataTableProps<Row extends { id: string }> = {
+type DataTableProps<Row extends { id: string }, View extends AnyView = AnyView> = {
   /** What a row is, such as { one: "Category", many: "Categories" }. */
   names: { one: string; many: string };
   /** What the operation returns, without waiting for it: the table shows that it is loading. */
   list: Promise<ListPage<Row>>;
-  listView: ListView;
+  listView: ListView<View>;
   searchLabel: string;
-  filters?: TableFilter[];
+  filters?: TableFilter<Exclude<keyof View & string, keyof AnyView>>[];
   /** The first one names the row, and heads its card on phones. */
-  columns: Column<Row>[];
+  columns: Column<Row, View["sort"]>[];
   /** What to say below "None yet" when there are no rows at all. */
   empty: string;
 };
@@ -40,7 +40,9 @@ type DataTableProps<Row extends { id: string }> = {
  * The table of every list: searched, filtered, sorted and paged on the server, with the view in the
  * link. On phones each row is a card, and the headers are buttons above them. Goes in a Card.
  */
-export function DataTable<Row extends { id: string }>(props: DataTableProps<Row>) {
+export function DataTable<Row extends { id: string }, View extends AnyView>(
+  props: DataTableProps<Row, View>,
+) {
   const { names, listView, searchLabel, filters = [] } = props;
   return (
     <TableNavigation>
@@ -72,8 +74,8 @@ function Loading() {
   );
 }
 
-function describeResults<Row extends { id: string }>(
-  { names, listView: { view, isNarrowed }, columns }: DataTableProps<Row>,
+function describeResults<Row extends { id: string }, View extends AnyView>(
+  { names, listView: { view, isNarrowed }, columns }: DataTableProps<Row, View>,
   { rows, total, page, pageCount }: ListPage<Row>,
 ) {
   if (total === 0) return isNarrowed ? `No ${names.many} match.` : `No ${names.many} yet.`;
@@ -85,7 +87,9 @@ function describeResults<Row extends { id: string }>(
   return `${shown}, sorted by ${sortedBy}, ${direction}`;
 }
 
-async function Results<Row extends { id: string }>(props: DataTableProps<Row>) {
+async function Results<Row extends { id: string }, View extends AnyView>(
+  props: DataTableProps<Row, View>,
+) {
   const { names, listView, columns, empty } = props;
   const list = await props.list;
   const { rows, total, page, pageCount } = list;
@@ -170,9 +174,15 @@ async function Results<Row extends { id: string }>(props: DataTableProps<Row>) {
   );
 }
 
-type HeaderProps<Row> = { column: Column<Row>; listView: ListView };
+type HeaderProps<Row, View extends AnyView> = {
+  column: Column<Row, View["sort"]>;
+  listView: ListView<View>;
+};
 
-function Header<Row>({ column: { header, sort, kind }, listView }: HeaderProps<Row>) {
+function Header<Row, View extends AnyView>({
+  column: { header, sort, kind },
+  listView,
+}: HeaderProps<Row, View>) {
   if (!sort) {
     return (
       <th
@@ -180,7 +190,7 @@ function Header<Row>({ column: { header, sort, kind }, listView }: HeaderProps<R
         scope="col"
         className={clsx(
           "sr-only font-medium md:not-sr-only md:table-cell md:px-3 md:py-2",
-          kind === "text" || !kind ? "md:text-left" : "md:text-right",
+          kind ? "md:text-right" : "md:text-left",
         )}
       >
         {header}
@@ -197,7 +207,7 @@ function Header<Row>({ column: { header, sort, kind }, listView }: HeaderProps<R
       role="columnheader"
       scope="col"
       aria-sort={!isSorted ? "none" : isAscending ? "ascending" : "descending"}
-      className={clsx("font-medium", kind === "number" ? "md:text-right" : "md:text-left")}
+      className={clsx("font-medium", kind ? "md:text-right" : "md:text-left")}
     >
       <TableLink
         href={linkTo({ sort, direction: isAscending ? "desc" : "asc" })}
@@ -232,8 +242,8 @@ function Cell<Row>({ column: { header, kind }, isFirst, children }: CellProps<Ro
       role="cell"
       className={clsx(
         "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere md:table-cell md:border-t md:border-border md:p-3",
-        kind === "number" && "tabular-nums md:text-right",
-        kind === "actions" && "md:text-right",
+        kind && "md:text-right",
+        kind === "number" && "tabular-nums",
       )}
     >
       {kind !== "actions" && <span className="text-muted-foreground md:hidden">{header}</span>}

@@ -26,16 +26,17 @@ export const metadata: Metadata = { title: "Building blocks" };
 const exampleViewInput = z.object({
   ...listViewShape,
   sort: z.enum(["name", "stock"]).default("name"),
+  stock: z.enum(["low"]).optional(),
 });
 
 const exampleTable = {
   names: { one: "example", many: "examples" },
   listView: readListView("/building-blocks", exampleViewInput, {}),
   columns: [
-    { header: "Name", sort: "name", cell: ({ name }: { name: string }) => name },
+    { header: "Name", sort: "name" as const, cell: ({ name }: { name: string }) => name },
     {
       header: "Stock",
-      sort: "stock",
+      sort: "stock" as const,
       kind: "number" as const,
       cell: ({ stock }: { stock: number }) => stock,
     },
@@ -147,7 +148,14 @@ export default async function BuildingBlocksPage() {
             {...exampleTable}
             list={Promise.resolve({ rows: exampleRows, total: 27, page: 1, pageCount: 2 })}
             searchLabel="Search the table"
-            filters={[{ name: "stock", label: "Filter", any: "Any stock", options: [] }]}
+            filters={[
+              {
+                name: "stock",
+                label: "Filter",
+                any: "Any stock",
+                options: [{ value: "low", label: "Low Stock" }],
+              },
+            ]}
             empty=""
           />
         </Card>
@@ -155,7 +163,12 @@ export default async function BuildingBlocksPage() {
           <DataTable
             {...exampleTable}
             names={{ one: "sample", many: "samples" }}
-            list={Promise.resolve({ rows: [], total: 0, page: 1, pageCount: 1 })}
+            list={Promise.resolve({
+              rows: exampleRows.slice(0, 0),
+              total: 0,
+              page: 1,
+              pageCount: 1,
+            })}
             searchLabel="Search the empty table"
             empty="How the first one gets here."
           />

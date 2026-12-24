@@ -64,7 +64,7 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/categ
             empty={
               canChange
                 ? "Create the first one above. Every Product will belong to one."
-                : "They will be listed here once a Manager creates them."
+                : "They will be listed here once someone creates them."
             }
           />
         </ChangeArea>

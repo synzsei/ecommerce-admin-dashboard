@@ -100,9 +100,9 @@ export function TableRows({ children }: { children: React.ReactNode }) {
   );
 }
 
-export type TableFilter = {
+export type TableFilter<Name extends string = string> = {
   /** What it is called in the link, and in the input of the operation that lists the rows. */
-  name: string;
+  name: Name;
   label: string;
   /** What to call not filtering, such as "Any number". */
   any: string;
@@ -122,24 +122,40 @@ type TableFormProps = {
 const readLink = (link: string): Record<string, string> =>
   Object.fromEntries(new URLSearchParams(link.split("?")[1]));
 
+type Draft = {
+  /** The view that the fields belong to. */
+  link: string;
+  /** What was typed or chosen since. */
+  edits: Record<string, string>;
+  /** What was in the fields when they were last submitted. */
+  submitted: Record<string, string>;
+};
+
 /** Searches and filters a table. It keeps how the table is sorted. */
 export function TableForm({ label, path, link, searchLabel, filters }: TableFormProps) {
   const { open } = useNavigation();
-  const [draft, setDraft] = useState({ link, values: readLink(link) });
-  // Such as after going back in the browser.
-  if (draft.link !== link) setDraft({ link, values: readLink(link) });
-
-  const { values } = draft;
-  const choose = (name: string, value: string) =>
-    setDraft({ link, values: { ...values, [name]: value } });
   const fieldNames = ["search", ...filters.map(({ name }) => name)];
+  const [draft, setDraft] = useState<Draft>({ link, edits: {}, submitted: {} });
+  if (draft.link !== link) {
+    // Another view has loaded, such as after going back in the browser. Its fields show what it was
+    // narrowed to, except for what is still being typed.
+    const [before, now] = [readLink(draft.link), readLink(link)];
+    const isKept = (name: string) =>
+      now[name] === before[name] || (now[name] ?? "") === draft.submitted[name];
+    const kept = Object.entries(draft.edits).filter(([name]) => isKept(name));
+    setDraft({ link, edits: Object.fromEntries(kept), submitted: {} });
+  }
+
+  const values = { ...readLink(link), ...draft.edits };
+  const choose = (name: string, value: string) =>
+    setDraft({ ...draft, edits: { ...draft.edits, [name]: value } });
   const others = Object.entries(values).filter(([name]) => !fieldNames.includes(name));
 
   function submit(event: React.SubmitEvent) {
     event.preventDefault();
-    const chosen = Object.entries(values)
-      .map(([name, value]) => [name, value.trim()])
-      .filter(([, value]) => value);
+    const submitted = Object.entries(values).map(([name, value]) => [name, value.trim()]);
+    setDraft({ ...draft, submitted: Object.fromEntries(submitted) });
+    const chosen = submitted.filter(([, value]) => value);
     open(chosen.length > 0 ? `${path}?${new URLSearchParams(chosen)}` : path);
   }
 

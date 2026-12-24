@@ -8,15 +8,13 @@ import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from ".
 import { requirePermission } from "./permissions";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
+import { tidyText } from "./text-input";
 import type { Transaction } from "@/server/db/database";
 import { category, product } from "@/server/db/schema";
 
-const nameInput = z
-  .string()
-  .normalize()
-  // Two names that look the same on a page should be the same.
-  .transform((name) => name.trim().replace(/\s+/g, " "))
-  .pipe(z.string().min(1, "Enter a name.").max(60, "Use at most 60 characters."));
+const nameInput = tidyText.pipe(
+  z.string().min(1, "Enter a name.").max(60, "Use at most 60 characters."),
+);
 
 export const categoryViewInput = z.object({
   ...listViewShape,

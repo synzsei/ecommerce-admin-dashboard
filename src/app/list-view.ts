@@ -2,7 +2,13 @@ import type { z } from "zod";
 import type { Direction } from "@/operations/list-view";
 
 /** The part of a view that every list has. */
-type AnyView = { search?: string; sort: string; direction: Direction; page: number };
+export type AnyView = { search?: string; sort: string; direction: Direction; page: number };
+
+type ViewChanges<View extends AnyView> = {
+  sort?: View["sort"];
+  direction?: Direction;
+  page?: number;
+};
 
 /** Which part of a list is shown, and the links to its other parts. */
 export type ListView<View extends AnyView = AnyView> = {
@@ -10,8 +16,8 @@ export type ListView<View extends AnyView = AnyView> = {
   view: View;
   /** Whether a search or filter may be hiding rows. */
   isNarrowed: boolean;
-  /** The link to this view with something changed, on its first page unless another is given. */
-  linkTo(changes: Partial<View>): string;
+  /** The link to this view sorted differently, or to another of its pages. The first is the usual. */
+  linkTo(changes: ViewChanges<View>): string;
   /** The link to every row, sorted as now. */
   linkToEverything: string;
 };
@@ -34,14 +40,15 @@ export function readListView<View extends AnyView>(
   const { sort, direction } = view;
 
   function linkWith(chosen: Record<string, unknown>) {
-    const unusual = Object.entries(chosen).filter(
-      ([name, value]) => value !== undefined && value !== usual[name],
+    // In the order of the input, so that the same view always has the same link.
+    const unusual = Object.keys(input.shape).filter(
+      (name) => chosen[name] !== undefined && chosen[name] !== usual[name],
     );
-    const params = new URLSearchParams(unusual.map(([name, value]) => [name, String(value)]));
+    const params = new URLSearchParams(unusual.map((name) => [name, String(chosen[name])]));
     return params.size > 0 ? `${path}?${params}` : path;
   }
 
-  const linkTo = (changes: Partial<View>) => linkWith({ ...view, page: 1, ...changes });
+  const linkTo = (changes: ViewChanges<View>) => linkWith({ ...view, page: 1, ...changes });
   const linkToEverything = linkWith({ sort, direction });
   return { path, view, linkTo, linkToEverything, isNarrowed: linkTo({}) !== linkToEverything };
 }
