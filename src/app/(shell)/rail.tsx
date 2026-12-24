@@ -3,7 +3,6 @@
 import { LayoutGrid, type LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import type { StaffMember } from "@/operations/staff-member";
-import type { Mode } from "../mode";
 import { ModeMenu } from "./mode-menu";
 import { RailLink } from "./rail-item";
 import { StaffMenu } from "./staff-menu";
@@ -13,10 +12,10 @@ const pages: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
 ];
 
-type RailProps = { storeName: string; actor: StaffMember; mode: Mode };
+type RailProps = { storeName: string; actor: StaffMember };
 
 /** The dark icon rail, which becomes a bottom bar on phones. */
-export function Rail({ storeName, actor, mode }: RailProps) {
+export function Rail({ storeName, actor }: RailProps) {
   const pathname = usePathname();
 
   return (
@@ -38,7 +37,7 @@ export function Rail({ storeName, actor, mode }: RailProps) {
           ))}
         </ul>
       </nav>
-      <ModeMenu mode={mode} />
+      <ModeMenu />
       <StaffMenu actor={actor} />
     </header>
   );

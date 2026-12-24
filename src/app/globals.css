@@ -6,44 +6,132 @@
  * Each color is written once for both modes: light-dark(light, dark).
  */
 
-/* The Theme Preset: Lime. */
-:root {
+/*
+ * The Theme Presets: backdrop, cards, accent and charts. The html element carries the chosen one.
+ * These are not tied to it, so that the appearance page can show samples of the others.
+ * Lime, the default, comes first, because :root would win over what is above it.
+ * The two chart colors are shades of one hue, and each stands out from a card by 3:1.
+ */
+:root,
+[data-preset="lime"] {
   --background: light-dark(#dde5cd, #181e11);
   --card: light-dark(#fafcf5, #262e1f);
   --tint: light-dark(#e6f6b4, #34431a);
   --primary: light-dark(#c3ee3a, #c8f04a);
   --primary-foreground: #1b220f;
+  --chart-1: light-dark(#455c01, #acce3e);
+  --chart-2: light-dark(#719500, #6c8a26);
+}
+[data-preset="ocean"] {
+  --background: light-dark(#cae2f0, #101c23);
+  --card: light-dark(#f5fbff, #1d2d35);
+  --tint: light-dark(#ceedfe, #154257);
+  --primary: light-dark(#48bff5, #59c8fd);
+  --primary-foreground: #0c222d;
+  --chart-1: light-dark(#005a7b, #47c6ff);
+  --chart-2: light-dark(#0392c4, #0288b8);
+}
+[data-preset="violet"] {
+  --background: light-dark(#e0daf1, #1c1824);
+  --card: light-dark(#faf9ff, #2b2736);
+  --tint: light-dark(#eae3ff, #403659);
+  --primary: light-dark(#b89afb, #c0a6fe);
+  --primary-foreground: #211c2e;
+  --chart-1: light-dark(#5c3c95, #c0a6fe);
+  --chart-2: light-dark(#936bde, #8768c5);
+}
+[data-preset="tangerine"] {
+  --background: light-dark(#f1d8cc, #231812);
+  --card: light-dark(#fff9f6, #35261f);
+  --tint: light-dark(#fee1d2, #573320);
+  --primary: light-dark(#fe9052, #ff9a64);
+  --primary-foreground: #2d1a10;
+  --chart-1: light-dark(#853900, #ff9a64);
+  --chart-2: light-dark(#d35f03, #be5f26);
+}
+[data-preset="rose"] {
+  --background: light-dark(#f2d6da, #241619);
+  --card: light-dark(#fef8f9, #362528);
+  --tint: light-dark(#ffdfe3, #582f37);
+  --primary: light-dark(#fb89a0, #ff97ab);
+  --primary-foreground: #2d181c;
+  --chart-1: light-dark(#8e2644, #fe92a7);
+  --chart-2: light-dark(#d75072, #c0546d);
+}
+[data-preset="amber"] {
+  --background: light-dark(#e7ddc7, #1f1a0f);
+  --card: light-dark(#fcfaf4, #30291b);
+  --tint: light-dark(#fee5af, #4b3b13);
+  --primary: light-dark(#fbc10f, #ffc83f);
+  --primary-foreground: #271e0a;
+  --chart-1: light-dark(#684e00, #dfb03b);
+  --chart-2: light-dark(#a87f04, #9d7703);
+}
+[data-preset="mono"] {
+  --background: light-dark(#dedede, #1b1b1b);
+  --card: light-dark(#fafafa, #2a2a2a);
+  --tint: light-dark(#e8e8e8, #3d3d3d);
+  --primary: light-dark(#bebebe, #dedede);
+  --primary-foreground: #1f1f1f;
+  --chart-1: light-dark(#525252, #b7b7b7);
+  --chart-2: light-dark(#868686, #7d7d7d);
 }
 
-/* The same in every Theme Preset. */
+/* These take their hue from the Theme Preset. */
 :root {
-  --foreground: light-dark(#1b1f16, #f1f4ea);
-  --muted: light-dark(#ebefe2, #343d2a);
-  --muted-foreground: light-dark(#565d4b, #b0b8a3);
-  --popover: light-dark(#ffffff, #2d3625);
-  --border: light-dark(#d3dac5, #465139);
+  --foreground: light-dark(
+    color-mix(in srgb, var(--primary) 5%, #171717),
+    color-mix(in srgb, var(--primary) 5%, #f3f3f3)
+  );
+  --muted: color-mix(in srgb, var(--foreground) 7%, var(--card));
+  --muted-foreground: color-mix(in srgb, var(--foreground) 72%, var(--card));
+  --popover: light-dark(#ffffff, color-mix(in srgb, var(--foreground) 4%, var(--card)));
+  --border: color-mix(in srgb, var(--foreground) 18%, var(--card));
   /* The edges of inputs, which have to stand out from a card by 3:1. */
-  --input: light-dark(#7c8570, #8a957a);
+  --input: color-mix(in srgb, var(--foreground) 55%, var(--card));
   /* The rail and dark cards, dark in both modes. */
-  --ink: light-dark(#1b1f16, #080a05);
-  --ink-foreground: #f1f4ea;
-  /* What floats above the page, such as a menu, casts this. */
-  --shade: light-dark(#1b1f1640, #00000099);
-  --success: light-dark(#046a4e, #6cdcb4);
-  --success-soft: light-dark(#d3f2e6, #0f3a2c);
-  --warning: light-dark(#8a4b00, #ffc46b);
-  --warning-soft: light-dark(#ffe9c7, #45300d);
-  --error: light-dark(#b1202c, #ffaaa3);
-  --error-soft: light-dark(#ffe0de, #4d1b1c);
+  --ink: light-dark(
+    color-mix(in srgb, var(--primary) 5%, #171717),
+    color-mix(in srgb, var(--primary) 3%, #080808)
+  );
+  --ink-foreground: color-mix(in srgb, var(--primary) 5%, #f3f3f3);
   /* The filled segments of a meter: the accent, but only where it stands out from the card. */
   --meter: light-dark(var(--foreground), var(--primary));
   /* Keyboard focus. It is drawn around a control, so a surface sets it for what it contains. */
   --ring: var(--foreground);
 }
 
-/* The Corner Radius: Extra round. Every other corner follows from this one. */
+/* The same in every Theme Preset: colors with a meaning, and a shadow. */
 :root {
+  --success: light-dark(#046a4e, #6cdcb4);
+  --success-soft: light-dark(#d3f2e6, #0f3a2c);
+  --warning: light-dark(#8a4b00, #ffc46b);
+  --warning-soft: light-dark(#ffe9c7, #45300d);
+  --error: light-dark(#b1202c, #ffaaa3);
+  --error-soft: light-dark(#ffe0de, #4d1b1c);
+  /* What floats above the page, such as a menu, casts this. */
+  --shade: light-dark(#1b1f1640, #00000099);
+}
+
+/*
+ * The Corner Radius. Every other corner follows from this one.
+ * The default comes first, because :root would win over what is above it.
+ */
+:root,
+[data-radius="extra-round"] {
   --corner: 2.25rem;
+}
+[data-radius="square"] {
+  --corner: 0rem;
+}
+[data-radius="subtle"] {
+  --corner: 0.5rem;
+}
+[data-radius="medium"] {
+  --corner: 1rem;
+}
+[data-radius="large"] {
+  --corner: 1.5rem;
 }
 
 /* The mode follows the device until the Staff Member chooses one. */
@@ -78,6 +166,8 @@
   --color-ink: var(--ink);
   --color-ink-foreground: var(--ink-foreground);
   --color-meter: var(--meter);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
@@ -85,7 +175,7 @@
   --color-error: var(--error);
   --color-error-soft: var(--error-soft);
 
-  /* Avatars and status dots use rounded-full instead: they stay round at every Corner Radius. */
+  /* Avatars, dots and radio buttons use rounded-full instead: they stay round at every Corner Radius. */
   --radius-card: var(--corner);
   --radius-control: calc(var(--corner) * 0.85);
   --radius-menu: calc(var(--corner) * 0.6);

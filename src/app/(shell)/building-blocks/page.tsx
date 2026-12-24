@@ -4,10 +4,13 @@ import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
+import { StatusDot } from "@/components/status-dot";
 import { TabPills } from "@/components/tab-pills";
 import { TextField } from "@/components/text-field";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
+import { ExampleChoice } from "./example-choice";
 import { ExampleMenu } from "./example-menu";
 
 export const metadata: Metadata = { title: "Building blocks" };
@@ -60,6 +63,7 @@ export default async function BuildingBlocksPage() {
         <Card title="Inputs" className="sm:col-span-2">
           <TextField label="Empty input" placeholder="With a placeholder" />
           <TextField label="Filled input" defaultValue="Oak side table" />
+          <ExampleChoice />
         </Card>
         <Card title="Figure" className="sm:col-span-2">
           <CardFigure>What the card says</CardFigure>
@@ -72,12 +76,37 @@ export default async function BuildingBlocksPage() {
             <li className="rounded-control bg-error-soft px-4 py-2 text-error">Error</li>
           </ul>
           <p className="flex flex-wrap gap-4">
-            <span className="text-success">Success</span>
-            <span className="text-warning">Warning</span>
-            <span className="text-error">Error</span>
+            <span className="text-success">
+              <StatusDot tone="success" /> Success
+            </span>
+            <span className="text-warning">
+              <StatusDot tone="warning" /> Warning
+            </span>
+            <span className="text-error">
+              <StatusDot tone="error" /> Error
+            </span>
           </p>
         </Card>
+        <Card title="Chart colors" className="sm:col-span-2">
+          <div aria-hidden className="mt-auto flex h-24 items-end gap-1">
+            <span data-bar className="h-full flex-1 rounded-segment bg-chart-1" />
+            <span data-bar className="h-3/4 flex-1 rounded-segment bg-chart-2" />
+          </div>
+          <p className="text-muted-foreground">For two related measures, side by side.</p>
+        </Card>
       </BentoGrid>
+      {/* On the backdrop, where a form's own Save button is. */}
+      <div className="flex flex-wrap items-center gap-6">
+        {(["not started", "under way", "done", "failed"] as const).map((saving) => (
+          <SaveOutcome
+            key={saving}
+            saving={saving}
+            hasUnsaved={saving === "not started"}
+            done="Saved"
+            failed="Not saved. Try again."
+          />
+        ))}
+      </div>
     </>
   );
 }

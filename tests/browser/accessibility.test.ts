@@ -1,7 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { contrast } from "../support/colors";
-import { arriveAsOwner, pagePaths, test } from "../support/visitor";
+import { themePresets } from "@/operations/appearance";
+import { arriveAs, arriveAsOwner, pagePaths, test } from "../support/visitor";
 
 /** Checks what is on screen against WCAG 2.2 AA, contrast included. */
 async function expectAccessible(page: Page, { except = [] as string[] } = {}) {
@@ -50,44 +51,54 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
-    test("every page is accessible", async ({ page }) => {
-      await arriveAsOwner(page);
+    for (const preset of themePresets) {
+      test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
+        test.slow();
+        await arriveAs(page, await addStaff({ appearance: { preset } }));
 
-      for (const path of pagePaths) {
-        await page.goto(path);
-        await expectAccessible(page);
-      }
-    });
+        for (const path of pagePaths) {
+          await page.goto(path);
+          await expectAccessible(page);
+        }
+      });
 
-    test("keyboard focus stands out on every surface", async ({ page }) => {
-      await arriveAsOwner(page);
-      // The current page fills its icon in the rail, so check that here and the rest below.
-      await page.keyboard.press("Tab");
-      await page.keyboard.press("Tab");
-      const dashboard = await focusContrast(page);
-      expect(dashboard.name).toBe("Dashboard");
-      expect(dashboard.contrast).toBeGreaterThan(3);
-
-      await page.goto("/building-blocks");
-      const stops = await page.locator("a, button:enabled, input").count();
-      for (let stop = 0; stop < stops; stop++) {
+      test(`keyboard focus stands out on every surface in ${preset}`, async ({
+        page,
+        addStaff,
+      }) => {
+        await arriveAs(page, await addStaff({ appearance: { preset } }));
+        // The current page fills its icon in the rail, so check that here and the rest below.
         await page.keyboard.press("Tab");
-        const focus = await focusContrast(page);
-        expect(focus.contrast, `focus on ${focus.name}`).toBeGreaterThan(3);
-      }
-    });
+        await page.keyboard.press("Tab");
+        const dashboard = await focusContrast(page);
+        expect(dashboard.name).toBe("Dashboard");
+        expect(dashboard.contrast).toBeGreaterThan(3);
 
-    test("the open menus are accessible", async ({ page }) => {
-      await arriveAsOwner(page);
+        await page.goto("/building-blocks");
+        const stops = await page
+          // A group of radio buttons is one stop.
+          .locator("a, button:enabled, input:not([type=radio]), input:checked")
+          .count();
+        for (let stop = 0; stop < stops; stop++) {
+          await page.keyboard.press("Tab");
+          const focus = await focusContrast(page);
+          expect(focus.contrast, `focus on ${focus.name}`).toBeGreaterThan(3);
+        }
+      });
 
-      for (const name of ["Light or dark", "Ada Park"]) {
-        await page.getByRole("button", { name }).click();
-        await expect(page.getByRole("menu")).toBeVisible();
-        // An open menu floats over the page, outside of its landmarks.
-        await expectAccessible(page, { except: ["region"] });
-        await page.keyboard.press("Escape");
-      }
-    });
+      test(`the open menus are accessible in ${preset}`, async ({ page, addStaff }) => {
+        const person = await addStaff({ appearance: { preset } });
+        await arriveAs(page, person);
+
+        for (const name of ["Light or dark", person.name]) {
+          await page.getByRole("button", { name }).click();
+          await expect(page.getByRole("menu")).toBeVisible();
+          // An open menu floats over the page, outside of its landmarks.
+          await expectAccessible(page, { except: ["region"] });
+          await page.keyboard.press("Escape");
+        }
+      });
+    }
   });
 }
 

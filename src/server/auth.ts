@@ -22,6 +22,9 @@ function createAuth() {
       additionalFields: {
         // input: false keeps the auth endpoints from ever setting it.
         role: { type: [...schema.role.enumValues], required: true, input: false },
+        // Better Auth has no use for these, but refuses to start over required columns it does not know.
+        themePreset: { type: "string", required: true, input: false, returned: false },
+        cornerRadius: { type: "string", required: true, input: false, returned: false },
       },
     },
   });

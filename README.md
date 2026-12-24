@@ -79,15 +79,20 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 
 - `src/operations`: **store operations**, the plain functions that every read and change of the
   Store goes through. Each takes its dependencies, the acting Staff Member and its input. All
-  business rules live here. Only setting up the Store has no acting Staff Member.
+  business rules live here. Only setting up the Store has no acting Staff Member. What each Role may
+  do is listed in `permissions.ts`; operations ask for a permission, never for a Role.
+  Steps that several operations share, such as `add-staff-member.ts`, live there too; pages do not
+  call them.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
-  tests check that page in light and dark.
+  tests check that page in every Theme Preset, in light and dark.
   They are written by hand in the manner of shadcn/ui, on Radix and with its names for colors.
 - `src/app/globals.css`: the only place that sets colors and corner sizes. Tailwind's own, such as
-  `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values.
+  `bg-stone-100` and `rounded-lg`, are switched off, and ESLint refuses one-off values. The server
+  puts the Staff Member's Theme Preset, Corner Radius and mode on the `html` element, and everything
+  follows from there.
 - `src/server`: the database, sign-in ([Better Auth](docs/adr/0001-self-hosted-better-auth.md))
   and the real dependencies that operations run with.
 - `src/app/api/auth`: the one HTTP endpoint. Signing in and out goes through Better Auth here, rather
@@ -95,7 +100,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   Auth could serve is refused.
 - `tests/operations`: nearly all tests. Each gets an empty database, and stand-ins for email, image
   storage and the clock.
-- `tests/browser`: only what operation tests cannot see.
+- `tests/browser`: only what operation tests cannot see. They share one Store; a test that changes
+  something about a Staff Member adds its own with `addStaff`.
 
 After changing `src/server/db/schema.ts`, run `pnpm db:generate` to write a migration to `drizzle/`,
 and `pnpm db:migrate` to apply it.

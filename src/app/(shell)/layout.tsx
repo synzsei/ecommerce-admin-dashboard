@@ -1,7 +1,8 @@
 import { getStore } from "@/operations/get-store";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
-import { readMode } from "../read-mode";
+import { readAppearance } from "../read-appearance";
+import { AppearanceProvider } from "./appearance-provider";
 import { Rail } from "./rail";
 
 /** The frame around every page of the dashboard. Sign-in and unknown addresses go without it. */
@@ -10,14 +11,14 @@ export default async function ShellLayout({ children }: { children: React.ReactN
   const store = await getStore(getDependencies(), actor);
 
   return (
-    <>
+    <AppearanceProvider saved={await readAppearance()}>
       <a
         href="#content"
         className="surface-ink sr-only z-30 rounded-control focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:px-5 focus:py-3 md:focus:left-28"
       >
         Skip to content
       </a>
-      <Rail storeName={store.name} actor={actor} mode={await readMode()} />
+      <Rail storeName={store.name} actor={actor} />
       <main
         id="content"
         tabIndex={-1}
@@ -25,6 +26,6 @@ export default async function ShellLayout({ children }: { children: React.ReactN
       >
         {children}
       </main>
-    </>
+    </AppearanceProvider>
   );
 }

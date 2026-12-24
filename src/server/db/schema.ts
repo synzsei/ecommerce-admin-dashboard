@@ -9,8 +9,13 @@ import {
   text,
   timestamp,
 } from "drizzle-orm/pg-core";
+import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
 
 const moment = () => timestamp({ withTimezone: true });
+
+export const themePreset = pgEnum("theme_preset", themePresets);
+export const cornerRadius = pgEnum("corner_radius", cornerRadii);
+export const mode = pgEnum("mode", modes);
 
 /** The one Store of this installation. The check makes a second row impossible (ADR 0002). */
 export const store = pgTable(
@@ -18,6 +23,8 @@ export const store = pgTable(
   {
     id: integer().primaryKey().default(1),
     name: text().notNull(),
+    defaultThemePreset: themePreset().notNull().default(initialAppearance.preset),
+    defaultCornerRadius: cornerRadius().notNull().default(initialAppearance.radius),
     createdAt: moment().notNull(),
   },
   (table) => [check("store_is_the_only_one", sql`${table.id} = 1`)],
@@ -37,6 +44,10 @@ export const staffMember = pgTable("staff_member", {
   emailVerified: boolean().notNull().default(false),
   image: text(),
   role: role().notNull(),
+  // Without defaults here, because the Store has its own for new Staff Members.
+  themePreset: themePreset().notNull(),
+  cornerRadius: cornerRadius().notNull(),
+  mode: mode().notNull().default(initialAppearance.mode),
   createdAt: moment().notNull(),
   updatedAt: moment().notNull(),
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Palette, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -44,6 +44,12 @@ export function StaffMenu({ actor }: { actor: StaffMember }) {
             <Link href="/profile">
               <UserRound aria-hidden className="size-5" />
               Your profile
+            </Link>
+          </MenuItem>
+          <MenuItem asChild>
+            <Link href="/appearance">
+              <Palette aria-hidden className="size-5" />
+              Appearance
             </Link>
           </MenuItem>
           <MenuItem onSelect={signOut}>

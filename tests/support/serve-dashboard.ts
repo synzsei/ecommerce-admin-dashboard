@@ -8,7 +8,7 @@ import { owner, latecomer } from "./people";
 import { assertPostgresVersion, createDatabase } from "./postgres";
 
 await assertPostgresVersion();
-const database = await createDatabase();
+const database = await createDatabase({ name: process.env.DASHBOARD_DATABASE });
 const env = {
   ...process.env,
   DATABASE_URL: database.url,
