@@ -2,10 +2,7 @@ import { SelectField } from "@/components/select-field";
 import { TextAreaField } from "@/components/text-area-field";
 import { TextField } from "@/components/text-field";
 import type { Currency } from "@/operations/money";
-import type { ProductInput } from "@/operations/products";
-import type { VariantInput } from "@/operations/variants";
-
-type SkuAndPrices = Omit<VariantInput, "imageId">;
+import type { ProductInput, SkuAndPrices } from "@/operations/products";
 
 type VariantFieldsProps = {
   currency: Currency;

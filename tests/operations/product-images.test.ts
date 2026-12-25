@@ -180,16 +180,12 @@ test("the images can be put in another order, unless they have changed in the me
   const ada = await setUpFernway(dependencies);
   const id = await addTable(dependencies, ada);
   const [first, second, third] = await addImages(dependencies, ada, id, [png, webp, jpeg]);
-  const reorder = (...images: ({ id: string } | undefined)[]) =>
-    reorderProductImages(
-      dependencies,
-      ada,
-      id,
-      images.map((image) => image!.id),
-    );
+  const idsOf = (images: ({ id: string } | undefined)[]) => images.map((image) => image!.id);
+  const reorder = (from: ({ id: string } | undefined)[], ...to: ({ id: string } | undefined)[]) =>
+    reorderProductImages(dependencies, ada, id, { from: idsOf(from), to: idsOf(to) });
 
-  await reorder(third, first, second);
-  await reorder(third, first, second);
+  await reorder([first, second, third], third, first, second);
+  await reorder([third, first, second], third, first, second);
 
   expect(await readImages(dependencies, ada, id)).toEqual([third, first, second]);
   expect((await listProducts(dependencies, ada)).rows).toMatchObject([{ image: third!.url }]);
@@ -204,10 +200,14 @@ test("the images can be put in another order, unless they have changed in the me
     [first, second, third, third],
     [first, second, { id: "made-up" }],
   ]) {
-    await expect(reorder(...order)).rejects.toThrow(
+    await expect(reorder([third, first, second], ...order)).rejects.toThrow(
       "The images have just changed, so their order was not. Try again.",
     );
   }
+  // Whoever still sees the old order would undo the new one without knowing.
+  await expect(reorder([first, second, third], first, third, second)).rejects.toThrow(
+    "The images have just changed, so their order was not. Try again.",
+  );
   expect(await readImages(dependencies, ada, id)).toEqual([third, first, second]);
 });
 
@@ -247,7 +247,10 @@ test("Support sees the images of a Product but cannot change them", async ({ dep
 
   for (const change of [
     describeProductImage(dependencies, support, id, imageId, "A table"),
-    reorderProductImages(dependencies, support, id, [otherId, imageId]),
+    reorderProductImages(dependencies, support, id, {
+      from: [imageId, otherId],
+      to: [otherId, imageId],
+    }),
     removeProductImage(dependencies, support, id, imageId),
   ]) {
     await expect(change).rejects.toThrow(NotAllowedError);
@@ -292,7 +295,10 @@ test("a Variant shows its own image, or else the Product's main one", async ({ d
   await set("Walnut", second!.id);
   await set("Walnut", second!.id);
   expect(await read()).toEqual({ Oak: first!.url, Walnut: second!.url });
-  await reorderProductImages(dependencies, ada, id, [third!.id, second!.id, first!.id]);
+  await reorderProductImages(dependencies, ada, id, {
+    from: [first!.id, second!.id, third!.id],
+    to: [third!.id, second!.id, first!.id],
+  });
   expect(await read()).toEqual({ Oak: third!.url, Walnut: second!.url });
 
   await set("Walnut", "");
@@ -300,7 +306,7 @@ test("a Variant shows its own image, or else the Product's main one", async ({ d
   expect((await readLog(dependencies, ada)).slice(0, 4)).toEqual([
     "Removed the image of its own from Oak table, Walnut",
     "Reordered the images of Oak table",
-    "Gave Oak table, Walnut an image of its own",
+    "Changed the image of Oak table, Walnut",
     "Added an image to Oak table",
   ]);
 

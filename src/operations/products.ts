@@ -35,7 +35,7 @@ const productInput = z.object({
   ...variantFields,
 });
 
-export type { Product, ProductImage, Variant } from "./change-products";
+export type { Product, ProductImage, SkuAndPrices, Variant } from "./change-products";
 
 export type ProductInput = z.input<typeof productInput>;
 

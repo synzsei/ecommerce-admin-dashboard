@@ -9,8 +9,7 @@ import { ChangeMessage } from "@/components/change-message";
 import { Dialog, DialogClose } from "@/components/dialog";
 import { explainWhyVariantKept } from "@/operations/combinations";
 import type { Currency } from "@/operations/money";
-import type { ProductImage, Variant } from "@/operations/products";
-import type { VariantInput } from "@/operations/variants";
+import type { ProductImage, SkuAndPrices, Variant } from "@/operations/products";
 import { VariantFields } from "../product-fields";
 import { remove, saveVariant, setOnSale } from "./actions";
 import { VariantImageField } from "./variant-image-field";
@@ -19,7 +18,7 @@ type VariantActionsProps = {
   productId: string;
   variant: Pick<Variant, "id" | "name" | "imageId" | "isOnSale" | "isOrdered">;
   /** Its SKU and prices as someone would type them. */
-  saved: Omit<VariantInput, "imageId">;
+  saved: SkuAndPrices;
   /** Those of the Product. */
   images: ProductImage[];
   currency: Currency;

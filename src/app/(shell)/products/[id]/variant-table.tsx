@@ -38,7 +38,7 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
             cell: ({ id, name, image }) => (
               <span className="flex items-center gap-3">
                 {canChange && <SelectRow formId={pricesFormId} id={id} name={name} />}
-                <ProductImage src={image?.url} />
+                <ProductImage src={image?.url} description={image?.description} />
                 <span className="md:min-w-24">{name}</span>
               </span>
             ),

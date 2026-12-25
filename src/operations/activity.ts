@@ -185,7 +185,7 @@ function describe(what: Activity, person: string | null) {
     case "variant-taken-off-sale":
       return `Took ${what.name} off sale`;
     case "variant-image-changed":
-      return `Gave ${what.name} an image of its own`;
+      return `Changed the image of ${what.name}`;
     case "variant-image-removed":
       return `Removed the image of its own from ${what.name}`;
   }

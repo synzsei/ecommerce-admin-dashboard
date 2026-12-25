@@ -42,7 +42,7 @@ type AnyVariant = { valueIds: string[] };
 /** A combination that needs a new Variant. */
 export type NewVariant<Variant> = {
   valueIds: string[];
-  /** The Variant that is most like it, to start with the same price. */
+  /** The Variant that is most like it, to start out like it. */
   source: Variant;
   /** Whether it differs from that one only by an Option that is new. */
   isSplit: boolean;

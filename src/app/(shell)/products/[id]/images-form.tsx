@@ -3,13 +3,13 @@
 import clsx from "clsx";
 import { startTransition, useOptimistic, useRef, useState } from "react";
 import { MoveButtons } from "@/app/move-buttons";
-import { settle } from "@/app/outcome";
-import { useChange } from "@/app/use-change";
+import { isLeadingElsewhere, settle, unexpectedProblem, type Outcome } from "@/app/outcome";
+import { sendImage } from "@/app/send-image";
 import { useFocusAfterChange } from "@/app/use-focus-after-change";
 import { Button } from "@/components/button";
-import { ChangeMessage } from "@/components/change-message";
+import { ChangeMessage, type ChangeResult } from "@/components/change-message";
 import { SegmentedMeter } from "@/components/segmented-meter";
-import { describeSizeProblem, IMAGE_MAX_MB, imageTypes } from "@/operations/image-input";
+import { IMAGE_MAX_MB, imageTypes } from "@/operations/image-input";
 import { MAX_IMAGES, tooManyImages } from "@/operations/product-image-limit";
 import type { ProductImage, Variant } from "@/operations/products";
 import { addImage, saveImageOrder } from "./actions";
@@ -24,54 +24,70 @@ type Failure = { fileName: string; problem: string };
 export function ImagesForm({ productId, images: saved, variants }: ImagesFormProps) {
   // Shows a new order at once, and the saved one again if it is refused.
   const [images, setImages] = useOptimistic(saved);
-  const { result, tell } = useChange();
-  const [failures, setFailures] = useState<Failure[]>([]);
+  const [result, setResult] = useState<ChangeResult & { failures?: Failure[] }>();
   const [upload, setUpload] = useState<{ fileName: string; number: number; count: number }>();
-  const [moved, setMoved] = useState("");
+  /** What screen readers are told while the focus stays where it is. */
+  const [news, setNews] = useState("");
   /** The places of the image that is being dragged, and of the one that it is over. */
   const [dragged, setDragged] = useState<number>();
   const [target, setTarget] = useState<number>();
+  const areaRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const focusOn = useFocusAfterChange();
   const isUploading = upload !== undefined;
 
-  function say(text: string, failures: Failure[] = []) {
-    setFailures(failures);
-    tell(text, failures.length > 0);
-  }
-
   async function addAll(files: File[]) {
     const failures: Failure[] = [];
     let count = saved.length;
+    setResult(undefined);
     // One request for each, because only so much fits into one. The page shows each once it is saved.
     for (const [index, file] of files.entries()) {
       setUpload({ fileName: file.name, number: index + 1, count: files.length });
-      const problem = count >= MAX_IMAGES ? tooManyImages : await add(productId, file);
+      setNews(`Uploading ${file.name}, ${index + 1} of ${files.length}`);
+      let outcome: Outcome = { problem: tooManyImages };
+      try {
+        if (count < MAX_IMAGES) outcome = await sendImage(file, addImage.bind(null, productId));
+      } catch (error) {
+        // The rest would fail in the same way.
+        if (isLeadingElsewhere(error)) return;
+        outcome = { problem: unexpectedProblem };
+      }
+      const { problem } = outcome;
       if (problem) failures.push({ fileName: file.name, problem });
       else count++;
     }
     setUpload(undefined);
-    say(describeUpload(files.length, failures.length), failures);
+    const text = describeUpload(files.length, failures.length);
+    const focused = document.activeElement;
+    const isQuiet = focused !== document.body && !areaRef.current?.contains(focused);
+    setNews(isQuiet ? text : "");
+    setResult({ text, isProblem: failures.length > 0, isQuiet, failures });
   }
 
   function move(from: number, to: number) {
     if (from === to) return;
     const reordered = images.toSpliced(from, 1).toSpliced(to, 0, images[from]!);
-    setMoved(`${nameImage(from)} is now ${to + 1} of ${images.length}.`);
+    // It may be about a move that failed, and is out of date once this one works.
+    setResult(undefined);
+    setNews(`${nameImage(from)} is now ${to + 1} of ${images.length}.`);
     startTransition(async () => {
       setImages(reordered);
-      const ids = reordered.map(({ id }) => id);
-      const { problem } = await settle(saveImageOrder(productId, ids));
-      if (problem) startTransition(() => tell(problem, true));
+      const order = { from: idsOf(images), to: idsOf(reordered) };
+      const { problem } = await settle(saveImageOrder(productId, order));
+      if (!problem) return;
+      startTransition(() => {
+        setNews("");
+        setResult({ text: problem, isProblem: true });
+      });
     });
   }
 
   return (
-    <>
+    <div ref={areaRef} className="flex flex-col gap-3">
       <ChangeMessage result={result} />
-      {failures.length > 0 && (
+      {result?.failures && result.failures.length > 0 && (
         <ul aria-label="Files that were not added" className="flex flex-col gap-1">
-          {failures.map(({ fileName, problem }, index) => (
+          {result.failures.map(({ fileName, problem }, index) => (
             <li key={index} className="wrap-anywhere">
               <span className="font-medium">{fileName}</span>: {problem}
             </li>
@@ -79,7 +95,7 @@ export function ImagesForm({ productId, images: saved, variants }: ImagesFormPro
         </ul>
       )}
       <p role="status" className="sr-only">
-        {upload ? `Uploading ${upload.fileName}, ${upload.number} of ${upload.count}` : moved}
+        {news}
       </p>
       {images.length === 0 && <NoImages />}
       {images.length > 0 && (
@@ -140,7 +156,7 @@ export function ImagesForm({ productId, images: saved, variants }: ImagesFormPro
                   index={index}
                   variantCount={variants.filter(({ imageId }) => imageId === image.id).length}
                   disabled={isUploading}
-                  onDone={say}
+                  onDone={(text) => setResult({ text, isProblem: false })}
                 />
               </div>
             </li>
@@ -181,19 +197,11 @@ export function ImagesForm({ productId, images: saved, variants }: ImagesFormPro
         At most {MAX_IMAGES}, each a JPEG, PNG or WebP of at most {IMAGE_MAX_MB} MB. The first is
         the main image. Drag them into another order, or use the arrows.
       </p>
-    </>
+    </div>
   );
 }
 
-/** Uploads one file. Returns why that failed, if it did. */
-async function add(productId: string, file: File) {
-  // Before sending it, because the server cuts off anything much larger without a word.
-  const sizeProblem = describeSizeProblem(file.size);
-  if (sizeProblem) return sizeProblem;
-  const form = new FormData();
-  form.set("image", file);
-  return (await settle(addImage(productId, form))).problem;
-}
+const idsOf = (images: ProductImage[]) => images.map(({ id }) => id);
 
 function describeUpload(count: number, failed: number) {
   const counted = (images: number) => (images === 1 ? "1 image" : `${images} images`);

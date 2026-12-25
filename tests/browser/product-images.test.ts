@@ -28,6 +28,17 @@ async function describe(page: Page, number: number, description: string) {
   await expect(page.getByText(`Saved the description of Image ${number}.`)).toBeFocused();
 }
 
+/** Holds back what the page sends to the server until the function that this returns is called. */
+async function holdChanges(page: Page) {
+  let letThrough = () => {};
+  const isLetThrough = new Promise<void>((resolve) => (letThrough = resolve));
+  await page.route("**/products/*", async (route) => {
+    if (route.request().method() === "POST") await isLetThrough;
+    await route.continue();
+  });
+  return letThrough;
+}
+
 test("several images are uploaded together, and each that fails says why", async ({
   page,
   addStaff,
@@ -41,13 +52,7 @@ test("several images are uploaded together, and each that fails says why", async
 
   const choosing = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Add images" }).click();
-  // Holds the uploads back for as long as it takes to look at the progress.
-  let letThrough = () => {};
-  const isLetThrough = new Promise<void>((resolve) => (letThrough = resolve));
-  await page.route("**/products/*", async (route) => {
-    if (route.request().method() === "POST") await isLetThrough;
-    await route.continue();
-  });
+  const letThrough = await holdChanges(page);
   await (
     await choosing
   ).setFiles([
@@ -168,4 +173,85 @@ test("a Variant is given one of the Product's images, and otherwise shows the ma
   await page.getByRole("button", { name: "Remove image" }).click();
   await expect(page.getByText("Image 2 was removed.")).toBeFocused();
   await expect(shown("M, Red")).toHaveAttribute("src", main!);
+});
+
+test("whoever goes on typing while images are uploaded is not interrupted", async ({
+  page,
+  addStaff,
+  addProductWithOptions,
+}) => {
+  const path = await addProductWithOptions();
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(path);
+  const letThrough = await holdChanges(page);
+
+  await page.getByLabel("Choose images").setInputFiles([file("a.png"), file("b.png")]);
+  await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
+  await page.getByLabel("Description", { exact: true }).fill("Solid oak");
+  letThrough();
+
+  await expect(page.getByText("Added 2 images.").first()).toBeVisible();
+  await expect(page.getByLabel("Description", { exact: true })).toBeFocused();
+  await expect(page.getByLabel("Description", { exact: true })).toHaveValue("Solid oak");
+  // Told without the focus instead.
+  await expect(page.getByRole("status").filter({ hasText: "Added 2 images." })).toBeAttached();
+});
+
+test("uploading stops when the session has ended", async ({
+  page,
+  addStaff,
+  addProductWithOptions,
+}) => {
+  const path = await addProductWithOptions();
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(path);
+  let changes = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST") changes++;
+  });
+  // The browser still has a cookie, but for a session that is no more.
+  const cookies = await page.context().cookies();
+  await page.context().addCookies(cookies.map((cookie) => ({ ...cookie, value: "ended" })));
+
+  await page
+    .getByLabel("Choose images")
+    .setInputFiles(["a", "b", "c", "d"].map((name) => file(`${name}.png`)));
+
+  await expect(page).toHaveURL("/sign-in");
+  await page.waitForLoadState("networkidle");
+  expect(changes).toBe(1);
+});
+
+test("an order that someone else has changed is refused, and the reason goes once it works", async ({
+  page,
+  addStaff,
+  addProductWithOptions,
+  openOnAnotherDevice,
+}) => {
+  test.slow();
+  const path = await addProductWithOptions();
+  const person = await addStaff({ role: "manager" });
+  await arriveAs(page, person);
+  await page.goto(path);
+  await addImages(page, "a.png", "b.png", "c.png");
+  await describe(page, 1, "Front");
+  await describe(page, 2, "Side");
+  await describe(page, 3, "Back");
+  const elsewhere = await openOnAnotherDevice();
+  await arriveAs(elsewhere, person);
+  await elsewhere.goto(path);
+  const saved = elsewhere.waitForResponse((response) => response.request().method() === "POST");
+  await elsewhere.getByRole("button", { name: "Move Image 3 earlier" }).click();
+  await saved;
+
+  const refusal = "The images have just changed, so their order was not. Try again.";
+  await page.getByRole("button", { name: "Move Image 1 later" }).click();
+  await expect(page.getByText(refusal)).toBeFocused();
+  // As it was changed elsewhere.
+  await expect.poll(() => descriptions(page)).toEqual(["Front", "Back", "Side"]);
+  await expect(page.getByText("Image 1 is now 2 of 3.")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Move Image 1 later" }).click();
+  await expect.poll(() => descriptions(page)).toEqual(["Back", "Front", "Side"]);
+  await expect(page.getByText(refusal)).toHaveCount(0);
 });

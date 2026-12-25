@@ -152,7 +152,10 @@ async function saveCombinations(
   if (rows.length > 0) await tx.insert(variantValue).values(rows);
 }
 
-/** Gives each combination a Variant, which starts with the prices of the one most like it. */
+/**
+ * Gives each combination a Variant, which starts with the prices of the one most like it. If only a
+ * new Option tells them apart, it is also on sale or not like that one, and has the same image.
+ */
 async function insertVariants(
   tx: Transaction,
   productId: string,

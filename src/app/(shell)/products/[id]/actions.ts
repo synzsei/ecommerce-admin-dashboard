@@ -7,6 +7,7 @@ import {
   describeProductImage,
   removeProductImage,
   reorderProductImages,
+  type ImageOrder,
 } from "@/operations/product-images";
 import {
   addVariant,
@@ -70,10 +71,13 @@ export async function describeImage(productId: string, id: string, description: 
   );
 }
 
-export async function saveImageOrder(productId: string, ids: string[]) {
-  return makeChange((actor) => reorderProductImages(getDependencies(), actor, productId, ids));
+export async function saveImageOrder(productId: string, order: ImageOrder) {
+  return makeChange((actor) => reorderProductImages(getDependencies(), actor, productId, order));
 }
 
 export async function removeImage(productId: string, id: string) {
-  return makeChange((actor) => removeProductImage(getDependencies(), actor, productId, id));
+  return makeChange(
+    (actor) => removeProductImage(getDependencies(), actor, productId, id),
+    keepsForm,
+  );
 }

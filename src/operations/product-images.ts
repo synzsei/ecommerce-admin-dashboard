@@ -35,7 +35,7 @@ export async function addProductImage(
         .from(productImage)
         .where(eq(productImage.productId, productId));
       const position = last!.position + 1;
-      await tx.insert(productImage).values({ id: randomUUID(), productId, url: url!, position });
+      await tx.insert(productImage).values({ id: randomUUID(), productId, url, position });
       return [{ kind: "product-image-added", name }];
     }),
   );
@@ -74,21 +74,28 @@ export async function describeProductImage(
   });
 }
 
-/** Puts the images of a Product in the order of these ids, which are all that it has. */
+export type ImageOrder = {
+  /** The ids of the images in the order they were in when the change was thought up. */
+  from: string[];
+  /** The same ones in the order they should be in. */
+  to: string[];
+};
+
+/** Puts the images of a Product in another order. */
 export async function reorderProductImages(
   dependencies: Dependencies,
   actor: StaffMember,
   productId: string,
-  ids: string[],
+  { from, to }: ImageOrder,
 ) {
   await changeProducts(dependencies, actor, async (tx) => {
     const { name, images } = await lockProduct(tx, productId);
     const before = images.map(({ id }) => id);
-    if (isDeepStrictEqual(ids, before)) return [];
-    if (!isDeepStrictEqual(ids.toSorted(), before.toSorted())) {
+    if (isDeepStrictEqual(to, before)) return [];
+    if (!isDeepStrictEqual(from, before) || !isDeepStrictEqual(to.toSorted(), from.toSorted())) {
       throw new RefusedError("The images have just changed, so their order was not. Try again.");
     }
-    for (const [position, id] of ids.entries()) {
+    for (const [position, id] of to.entries()) {
       await tx.update(productImage).set({ position }).where(eq(productImage.id, id));
     }
     return [{ kind: "product-images-reordered", name }];

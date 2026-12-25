@@ -27,7 +27,7 @@ import {
 
 export const MAX_SKU_LENGTH = 60;
 
-/** What belongs to a Variant, as typed into a form. */
+/** What every Variant has of its own, as typed into a form. */
 export const variantFields = {
   sku: tidyText.pipe(
     z
@@ -38,6 +38,8 @@ export const variantFields = {
   price: amountInput("a price"),
   compareAtPrice: optional(amountInput('a "compare at" price')),
 };
+
+export type SkuAndPrices = z.input<z.ZodObject<typeof variantFields>>;
 
 /** The images of a Product in order, so the main one first. */
 const readImages = (db: Transaction, productId: string) =>
