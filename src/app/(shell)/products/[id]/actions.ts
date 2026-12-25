@@ -1,6 +1,13 @@
 "use server";
 
 import { makeChange } from "@/app/make-change";
+import { readImageForm } from "@/app/read-image-form";
+import {
+  addProductImage,
+  describeProductImage,
+  removeProductImage,
+  reorderProductImages,
+} from "@/operations/product-images";
 import {
   addVariant,
   changeOptions,
@@ -48,4 +55,25 @@ export async function remove(productId: string, id: string) {
 
 export async function addMissing(productId: string, valueIds: string[]) {
   return makeChange((actor) => addVariant(getDependencies(), actor, productId, valueIds));
+}
+
+export async function addImage(productId: string, form: FormData) {
+  return makeChange(async (actor) =>
+    addProductImage(getDependencies(), actor, productId, await readImageForm(form)),
+  );
+}
+
+export async function describeImage(productId: string, id: string, description: string) {
+  return makeChange(
+    (actor) => describeProductImage(getDependencies(), actor, productId, id, description),
+    keepsForm,
+  );
+}
+
+export async function saveImageOrder(productId: string, ids: string[]) {
+  return makeChange((actor) => reorderProductImages(getDependencies(), actor, productId, ids));
+}
+
+export async function removeImage(productId: string, id: string) {
+  return makeChange((actor) => removeProductImage(getDependencies(), actor, productId, id));
 }

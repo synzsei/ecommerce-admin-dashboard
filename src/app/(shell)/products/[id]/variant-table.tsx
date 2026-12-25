@@ -1,6 +1,7 @@
 import { ChangeArea } from "@/app/change-area";
 import { SelectRow } from "@/app/select-rows";
 import { Table } from "@/components/data-table";
+import { ProductImage } from "@/components/product-image";
 import { StatusDot } from "@/components/status-dot";
 import { combinationKey, findMissing, nameCombination } from "@/operations/combinations";
 import { formatMoney, type Currency } from "@/operations/money";
@@ -16,7 +17,7 @@ type VariantTableProps = { product: Product; currency: Currency; canChange: bool
 
 /** The Variants of a Product with Options, and what can be done to them. */
 export function VariantTable({ product, currency, canChange }: VariantTableProps) {
-  const { id: productId, options, variants } = product;
+  const { id: productId, options, images, variants } = product;
   const missing = findMissing(options, variants).map((valueIds) => ({
     key: combinationKey(valueIds),
     valueIds,
@@ -34,9 +35,10 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
         columns={[
           {
             header: options.map(({ name }) => name).join(", "),
-            cell: ({ id, name }) => (
+            cell: ({ id, name, image }) => (
               <span className="flex items-center gap-3">
                 {canChange && <SelectRow formId={pricesFormId} id={id} name={name} />}
+                <ProductImage src={image?.url} />
                 <span className="md:min-w-24">{name}</span>
               </span>
             ),
@@ -72,6 +74,7 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
                       productId={productId}
                       variant={variant}
                       saved={writeVariant(variant)}
+                      images={images}
                       currency={currency}
                     />
                   ),

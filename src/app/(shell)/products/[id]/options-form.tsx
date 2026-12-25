@@ -1,8 +1,10 @@
 "use client";
 
-import { ArrowDown, ArrowUp, X } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { MoveButtons } from "@/app/move-buttons";
 import { useChange } from "@/app/use-change";
+import { useFocusAfterChange } from "@/app/use-focus-after-change";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
 import { inputStyle, TextField } from "@/components/text-field";
@@ -250,15 +252,10 @@ function ItemButtons<Item extends { id: string; name: string }>({
   const item = items[index]!;
   // Says what it is, because a Variant may have the same name.
   const name = `${kind} ${item.name.trim() || index + 1}`;
-  const last = items.length - 1;
-  const idOf = (direction: "up" | "down") => `${item.id}-${direction}`;
 
-  function move(direction: "up" | "down") {
-    const place = direction === "up" ? index - 1 : index + 1;
+  function move(place: number) {
     onChange(items.toSpliced(index, 1).toSpliced(place, 0, item));
     onMoved(`${item.name.trim() || name} is now ${place + 1} of ${items.length}.`);
-    // At either end, the button that was pressed can do no more.
-    focusOn(idOf(place === 0 ? "down" : place === last ? "up" : direction));
   }
 
   function remove() {
@@ -268,24 +265,15 @@ function ItemButtons<Item extends { id: string; name: string }>({
 
   return (
     <>
-      <Button
-        id={idOf("up")}
-        variant="secondary"
-        aria-label={`Move ${name} up`}
-        disabled={index === 0}
-        onClick={() => move("up")}
-      >
-        <ArrowUp aria-hidden className="size-5" />
-      </Button>
-      <Button
-        id={idOf("down")}
-        variant="secondary"
-        aria-label={`Move ${name} down`}
-        disabled={index === last}
-        onClick={() => move("down")}
-      >
-        <ArrowDown aria-hidden className="size-5" />
-      </Button>
+      <MoveButtons
+        id={item.id}
+        name={name}
+        index={index}
+        count={items.length}
+        layout="column"
+        onMove={move}
+        focusOn={focusOn}
+      />
       {canRemove && (
         <Button variant="secondary" aria-label={`Remove ${name}`} onClick={remove}>
           <X aria-hidden className="size-5" />
@@ -324,17 +312,4 @@ function useNewId() {
   const prefix = useId();
   const count = useRef(0);
   return () => `${prefix}-${++count.current}`;
-}
-
-/** Moves the focus to what a change has just added or moved, once it is there. */
-function useFocusAfterChange() {
-  const target = useRef<string>(undefined);
-  useEffect(() => {
-    if (!target.current) return;
-    document.getElementById(target.current)?.focus();
-    target.current = undefined;
-  });
-  return (id: string) => {
-    target.current = id;
-  };
 }

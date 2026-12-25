@@ -21,7 +21,7 @@ import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { linesOfText, tidyText } from "./text-input";
 import type { Transaction } from "@/server/db/database";
-import { category, product, variant } from "@/server/db/schema";
+import { category, product, productImage, variant } from "@/server/db/schema";
 
 /** As typed into a form. */
 const productInput = z.object({
@@ -35,7 +35,7 @@ const productInput = z.object({
   ...variantFields,
 });
 
-export type { Product, Variant } from "./change-products";
+export type { Product, ProductImage, Variant } from "./change-products";
 
 export type ProductInput = z.input<typeof productInput>;
 
@@ -71,10 +71,18 @@ export async function listProducts(
     .from(variant)
     .groupBy(variant.productId)
     .as("of_variants");
+  const mainImage = db
+    .select({ url: productImage.url })
+    .from(productImage)
+    .where(eq(productImage.productId, product.id))
+    .orderBy(asc(productImage.position))
+    .limit(1);
   const found = db
     .select({
       id: product.id,
       name: product.name,
+      /** The address of its main image, if it has any. */
+      image: sql<string | null>`(${mainImage})`.as("image"),
       sku: ofVariants.sku,
       variantCount: ofVariants.variantCount,
       category: sql<string>`${category.name}`.as("category"),
@@ -229,12 +237,13 @@ export async function archiveProducts(
   });
 }
 
-/** Deletes a Product for good, which only works if it was never ordered. */
+/** Deletes a Product for good, with its images, which only works if it was never ordered. */
 export async function deleteProduct(dependencies: Dependencies, actor: StaffMember, id: string) {
-  await changeProducts(dependencies, actor, async (tx) => {
+  await changeProducts(dependencies, actor, async (tx, removeFiles) => {
     const found = await lockProduct(tx, id);
     if (found.isOrdered) throw new RefusedError(explainWhyKept(found));
     await tx.delete(product).where(eq(product.id, id));
+    removeFiles(found.images.map(({ url }) => url));
     return [{ kind: "product-deleted", name: found.name }];
   });
 }

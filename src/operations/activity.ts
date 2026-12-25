@@ -71,6 +71,10 @@ export type Activity =
     }
   | { kind: "product-status-changed"; name: string; from: ProductStatus; to: ProductStatus }
   | { kind: "product-deleted"; name: string }
+  | { kind: "product-image-added"; name: string }
+  | { kind: "product-image-removed"; name: string }
+  | { kind: "product-image-described"; name: string }
+  | { kind: "product-images-reordered"; name: string }
   | { kind: "option-added"; name: string; option: string; values: string[] }
   | { kind: "option-renamed"; name: string; from: string; to: string }
   | { kind: "option-removed"; name: string; option: string }
@@ -90,7 +94,9 @@ export type Activity =
   | { kind: "variant-added"; name: string }
   | { kind: "variant-removed"; name: string }
   | { kind: "variant-put-on-sale"; name: string }
-  | { kind: "variant-taken-off-sale"; name: string };
+  | { kind: "variant-taken-off-sale"; name: string }
+  | { kind: "variant-image-changed"; name: string }
+  | { kind: "variant-image-removed"; name: string };
 
 const list = new Intl.ListFormat("en");
 
@@ -146,6 +152,14 @@ function describe(what: Activity, person: string | null) {
       return `Changed the Product Status of ${what.name} from ${productStatusNames[what.from]} to ${productStatusNames[what.to]}`;
     case "product-deleted":
       return `Deleted the Product ${what.name}`;
+    case "product-image-added":
+      return `Added an image to ${what.name}`;
+    case "product-image-removed":
+      return `Removed an image from ${what.name}`;
+    case "product-image-described":
+      return `Changed the description of an image of ${what.name}`;
+    case "product-images-reordered":
+      return `Reordered the images of ${what.name}`;
     case "option-added":
       return `Added the Option ${what.option} to ${what.name}, with ${list.format(what.values)}`;
     case "option-renamed":
@@ -170,6 +184,10 @@ function describe(what: Activity, person: string | null) {
       return `Put ${what.name} on sale`;
     case "variant-taken-off-sale":
       return `Took ${what.name} off sale`;
+    case "variant-image-changed":
+      return `Gave ${what.name} an image of its own`;
+    case "variant-image-removed":
+      return `Removed the image of its own from ${what.name}`;
   }
 }
 

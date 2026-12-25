@@ -14,6 +14,8 @@ import { NotAllowed } from "../../not-allowed";
 import { change } from "../actions";
 import { ProductFields } from "../product-fields";
 import { ProductStatusLabel } from "../product-status-label";
+import { ImageFigure, ImageGrid, NoImages } from "./image-figure";
+import { ImagesForm } from "./images-form";
 import { OptionsForm } from "./options-form";
 import { ProductActions } from "./product-actions";
 import { ProductDetails } from "./product-details";
@@ -43,7 +45,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
     getStore(dependencies, actor),
     listCategoryChoices(dependencies, actor),
   ]);
-  const { options, variants } = product;
+  const { images, options, variants } = product;
   const hasOptions = options.length > 0;
   // What the fields start with, as someone would type it.
   const { name, description, categoryId } = product;
@@ -75,6 +77,21 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
             <ProductStatusLabel status={product.status} />
           </CardFigure>
           {canChange && <ProductActions product={product} />}
+        </Card>
+        <Card title="Images" className="sm:col-span-2 lg:col-span-4">
+          {canChange ? (
+            <ImagesForm productId={product.id} images={images} variants={variants} />
+          ) : images.length > 0 ? (
+            <ImageGrid>
+              {images.map((image, index) => (
+                <li key={image.id}>
+                  <ImageFigure image={image} index={index} />
+                </li>
+              ))}
+            </ImageGrid>
+          ) : (
+            <NoImages />
+          )}
         </Card>
         {canChange && (
           <Card title="Options" className="sm:col-span-2 lg:col-span-4">

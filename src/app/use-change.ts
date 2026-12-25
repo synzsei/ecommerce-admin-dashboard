@@ -20,7 +20,7 @@ export function useChange() {
   }
 
   /** For saying something that another part of the page has done. */
-  const tell = (text: string) => setResult({ text, isProblem: false });
+  const tell = (text: string, isProblem = false) => setResult({ text, isProblem });
 
   return { isPending, result, change, tell };
 }

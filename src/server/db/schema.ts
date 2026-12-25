@@ -228,6 +228,22 @@ export const product = pgTable(
   (table) => [index().on(table.categoryId)],
 );
 
+/** An image of a Product. The one with the lowest position is its main image. */
+export const productImage = pgTable(
+  "product_image",
+  {
+    id: text().primaryKey(),
+    productId: text()
+      .notNull()
+      .references(() => product.id, { onDelete: "cascade" }),
+    url: text().notNull(),
+    /** For whoever cannot see it. */
+    description: text().notNull().default(""),
+    position: integer().notNull(),
+  },
+  (table) => [index().on(table.productId, table.position)],
+);
+
 /** A way in which the Variants of a Product differ. Its place among the others starts at 0. */
 export const productOption = pgTable(
   "product_option",
@@ -270,9 +286,12 @@ export const variant = pgTable(
     compareAtPrice: cents(),
     /** Whether it is sold while its Product is Active. Always, for a Product without Options. */
     isOnSale: boolean().notNull().default(true),
+    /** One of its Product's images. Without one, it shows the main one. */
+    imageId: text().references(() => productImage.id, { onDelete: "set null" }),
   },
   (table) => [
     index().on(table.productId),
+    index().on(table.imageId),
     // Also holds for two people using the same SKU at the same moment.
     uniqueIndex("variant_sku_unique").on(sql`lower(${table.sku})`),
     check("variant_compare_at_price_is_higher", sql`${table.compareAtPrice} > ${table.price}`),

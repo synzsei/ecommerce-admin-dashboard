@@ -6,6 +6,7 @@ import type { Activity } from "./activity";
 import {
   changeProducts,
   describeVariantChanges,
+  findImage,
   lockProduct,
   MAX_SKU_LENGTH,
   requireHigherCompareAtPrice,
@@ -30,14 +31,19 @@ import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
-import { tidyText } from "./text-input";
+import { optional, tidyText } from "./text-input";
 import type { Transaction } from "@/server/db/database";
 import { optionValue, productOption, variant, variantValue } from "@/server/db/schema";
 
-const variantChanges = z.object(variantFields).partial();
-const priceChanges = variantChanges.omit({ sku: true });
+const variantInput = z.object({
+  ...variantFields,
+  /** One of the Product's images, or blank to show the main one. */
+  imageId: optional(z.string()),
+});
+const variantChanges = variantInput.partial();
+const priceChanges = variantChanges.pick({ price: true, compareAtPrice: true });
 
-export type VariantInput = z.input<z.ZodObject<typeof variantFields>>;
+export type VariantInput = z.input<typeof variantInput>;
 export type PricesInput = z.input<typeof priceChanges>;
 
 const optionsInput = z
@@ -164,6 +170,7 @@ async function insertVariants(
       price: source.price,
       compareAtPrice: source.compareAtPrice,
       isOnSale: isSplit ? source.isOnSale : true,
+      imageId: isSplit ? source.imageId : null,
     })),
   );
   await saveCombinations(tx, options, added);
@@ -336,6 +343,10 @@ export async function changeOptions(
       kept.map(({ variant, valueIds }) => ({ id: variant.id, valueIds })),
     );
     await insertVariants(tx, productId, after, added, await createSkuWriter(tx, variants));
+    if (after.length === 0) {
+      // The page says nothing of Variants any more, so nobody could see or change it.
+      await tx.update(variant).set({ imageId: null }).where(eq(variant.productId, productId));
+    }
     return [
       ...describeOptionChanges(name, before, after),
       ...dropped.map((variant): Activity => ({
@@ -362,7 +373,13 @@ function findVariants({ options, variants }: Product, ids: string[]) {
 const nameInFull = (product: Pick<Product, "name">, { name }: Pick<Variant, "name">) =>
   `${product.name}, ${name}`;
 
-/** Changes the SKU or prices of a Variant. What is left out stays as it is. */
+/** For the Activity Log. */
+function describeImageChange(name: string, before: Variant, imageId: string | null): Activity[] {
+  if (imageId === before.imageId) return [];
+  return [{ kind: imageId ? "variant-image-changed" : "variant-image-removed", name }];
+}
+
+/** Changes the SKU, prices or image of a Variant. What is left out stays as it is. */
 export async function changeVariant(
   dependencies: Dependencies,
   actor: StaffMember,
@@ -376,15 +393,15 @@ export async function changeVariant(
     const [before] = findVariants(product, [id]);
     const after = { ...before!, ...changes };
     requireHigherCompareAtPrice(after);
-    const { sku, price, compareAtPrice } = after;
-    await tx.update(variant).set({ sku, price, compareAtPrice }).where(eq(variant.id, id));
+    if (changes.imageId) findImage(product, changes.imageId);
+    const { sku, price, compareAtPrice, imageId } = after;
+    await tx.update(variant).set({ sku, price, compareAtPrice, imageId }).where(eq(variant.id, id));
     const { currency } = await readStore(tx);
-    return describeVariantChanges(
-      { kind: "variant-changed", name: nameInFull(product, after) },
-      before!,
-      after,
-      currency,
-    );
+    const name = nameInFull(product, after);
+    return [
+      ...describeVariantChanges({ kind: "variant-changed", name }, before!, after, currency),
+      ...describeImageChange(name, before!, imageId),
+    ];
   });
 }
 

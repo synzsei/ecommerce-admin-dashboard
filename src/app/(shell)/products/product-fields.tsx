@@ -5,10 +5,12 @@ import type { Currency } from "@/operations/money";
 import type { ProductInput } from "@/operations/products";
 import type { VariantInput } from "@/operations/variants";
 
+type SkuAndPrices = Omit<VariantInput, "imageId">;
+
 type VariantFieldsProps = {
   currency: Currency;
   /** What the fields start with, for what exists. */
-  saved?: VariantInput;
+  saved?: SkuAndPrices;
 };
 
 /** What a Product without Options has itself, and otherwise each of its Variants. */
@@ -39,8 +41,8 @@ type ProductFieldsProps = {
   currency: Currency;
   categories: { id: string; name: string }[];
   /** What the fields start with, for a Product that exists. */
-  saved?: Omit<ProductInput, keyof VariantInput>;
-  savedVariant?: VariantInput;
+  saved?: Omit<ProductInput, keyof SkuAndPrices>;
+  savedVariant?: SkuAndPrices;
   /** Leaves out the SKU and prices, because each Variant has its own. */
   hasOptions?: boolean;
 };

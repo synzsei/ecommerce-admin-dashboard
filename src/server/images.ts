@@ -31,9 +31,9 @@ const blob: ImageStorage = {
     });
     return { url };
   },
-  async remove(url) {
+  async remove(urls) {
     // An operation is waiting for this with a transaction open.
-    await del(url, { abortSignal: AbortSignal.timeout(10_000) });
+    await del(urls, { abortSignal: AbortSignal.timeout(10_000) });
   },
 };
 
@@ -51,8 +51,8 @@ const folder: ImageStorage = {
     await writeFile(pathOf(name), bytes);
     return { url: `/images/${name}` };
   },
-  async remove(url) {
-    await rm(pathOf(url), { force: true });
+  async remove(urls) {
+    await Promise.all(urls.map((url) => rm(pathOf(url), { force: true })));
   },
 };
 
@@ -67,7 +67,7 @@ function getStorage() {
 /** Saves an image where IMAGE_STORAGE says. */
 export const saveImage: ImageStorage["save"] = async (image) => getStorage().save(image);
 
-export const removeImage: ImageStorage["remove"] = async (url) => getStorage().remove(url);
+export const removeImage: ImageStorage["remove"] = async (urls) => getStorage().remove(urls);
 
 /** The image that a page asks for by name, if there is one in the folder. */
 export async function readFromFolder(name: string) {
