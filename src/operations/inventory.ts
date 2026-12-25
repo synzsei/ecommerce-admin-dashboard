@@ -1,4 +1,4 @@
-import { and, asc, eq, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { recordActivity } from "./activity";
 import { decimalInput } from "./decimal-input";
@@ -7,7 +7,7 @@ import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from ".
 import { movementReasons } from "./movement-reasons";
 import { requirePermission } from "./permissions";
 import { productStatuses } from "./product-status";
-import { formatCount } from "./quantity";
+import { formatCount, MAX_QUANTITY, quantityInput } from "./quantity";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { thresholdInput } from "./store-settings";
@@ -29,7 +29,7 @@ import {
  * Every Variant with its stock, for a query to choose from. Searching and sorting need its name, place
  * and image here, so these follow the same rules as those that readProduct gives.
  */
-function findStock(db: Database | Transaction) {
+export function findStock(db: Database | Transaction) {
   const combination = db
     .select({
       name: sql<
@@ -73,6 +73,8 @@ function findStock(db: Database | Transaction) {
       /** Where its values are among those of each Option. */
       places: combination.places,
       sku: variant.sku,
+      price: variant.price,
+      isOnSale: variant.isOnSale,
       status: product.status,
       image: sql<string | null>`(${image})`.as("image"),
       stock: moved.stock,
@@ -95,9 +97,14 @@ function findStock(db: Database | Transaction) {
     .as("found");
 }
 
-async function readVariantStock(db: Database | Transaction, id: string) {
+/** Everything about some Variants and their stock, in no particular order. */
+export async function readStock(db: Database | Transaction, ids: string[]) {
   const found = findStock(db);
-  const [read] = await db.select().from(found).where(eq(found.id, id));
+  return db.select().from(found).where(inArray(found.id, ids));
+}
+
+async function readVariantStock(db: Database | Transaction, id: string) {
+  const [read] = await readStock(db, [id]);
   return read ?? null;
 }
 
@@ -192,8 +199,9 @@ export async function listMovements(
       stockAfter: sql`sum(${stockMovement.quantity}) over (order by ${stockMovement.id})`
         .mapWith(Number)
         .as("stock_after"),
-      /** The cause: who recorded it. */
+      /** The cause: who recorded it, and the Order that it was for, if any. */
       by: staffMember.name,
+      orderNumber: stockMovement.orderNumber,
     })
     .from(stockMovement)
     .innerJoin(staffMember, eq(staffMember.id, stockMovement.staffMemberId))
@@ -214,15 +222,6 @@ export async function listMovements(
     .offset(offset);
   return { rows: rows.map(({ id, ...row }) => ({ id: String(id), ...row })), ...pages };
 }
-
-const MAX_QUANTITY = 1_000_000;
-
-const quantityMessage = "Enter a quantity that is a whole number from 1 to 1000000.";
-const quantityInput = decimalInput({
-  decimals: 0,
-  max: MAX_QUANTITY,
-  message: quantityMessage,
-}).refine((quantity) => quantity > 0, quantityMessage);
 
 const differenceMessage = "Enter the difference as a whole number, such as 3 or -2.";
 const differenceInput = z
@@ -260,6 +259,33 @@ async function lockVariant(tx: Transaction, id: string) {
   const locked = await readVariantStock(tx, id);
   if (!locked) throw new RefusedError("This Variant no longer exists.");
   return locked;
+}
+
+/**
+ * Reads Variants that are about to be ordered. Until then, nobody else can change them, their stock
+ * or whether their Products are on sale. Those that are gone are left out.
+ */
+export async function lockToOrder(tx: Transaction, ids: string[]) {
+  const products = tx
+    .select({ id: variant.productId })
+    .from(variant)
+    .where(inArray(variant.id, ids));
+  // Products come before their Variants, as in lockProduct, and each always in the same order, so
+  // that no two people ever wait for each other.
+  await tx
+    .select({ id: product.id })
+    .from(product)
+    .where(inArray(product.id, products))
+    .orderBy(asc(product.id))
+    .for("share");
+  await tx
+    .select({ id: variant.id })
+    .from(variant)
+    .where(inArray(variant.id, ids))
+    .orderBy(asc(variant.id))
+    .for("update");
+  // Only now, because the locks wait for anyone who is just doing so.
+  return readStock(tx, ids);
 }
 
 /** The movement that brings the stock to what was counted. */

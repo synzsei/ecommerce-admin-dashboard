@@ -38,6 +38,7 @@ const exampleViewInput = z.object({
   ...listViewShape,
   sort: z.enum(["name", "stock"]).default("name"),
   stock: z.enum(["low"]).optional(),
+  since: z.iso.date().optional(),
 });
 
 const exampleTable = {
@@ -200,6 +201,7 @@ export default async function BuildingBlocksPage() {
                 any: "Any stock",
                 options: [{ value: "low", label: "Low Stock" }],
               },
+              { name: "since", label: "Filter by day", isDay: true },
             ]}
             empty=""
           />

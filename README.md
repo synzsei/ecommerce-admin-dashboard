@@ -166,8 +166,7 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   `listViewShape`, as `categories.ts` does, or for one that cannot be searched, with the rest of its parts.
 - `src/operations/products.ts`: Products. Every Product has at least one Variant, which has the SKU and
   prices. One without Options has exactly one, which pages about Products never mention;
-  the Inventory lists it under the Product's name. The `order_line` table exists
-  only so that what has been ordered cannot be deleted; nothing fills it yet.
+  the Inventory lists it under the Product's name. What has been ordered cannot be deleted.
 - `src/operations/variants.ts`: Options, and the Variants they make. `changeOptions` takes all Options of
   a Product as they should be; `planVariants` in `combinations.ts` decides which Variants stay, go and
   are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
@@ -176,8 +175,15 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/inventory.ts`: stock, which is only ever the sum of a Variant's Stock Movements
   ([ADR 0003](docs/adr/0003-stock-as-movements.md)). Whatever changes it locks the Variant first, so that
   it cannot fall below zero, and adds a movement. The database refuses to change or delete one, except
-  along with a Variant that was never ordered. `getProduct` leaves stock out, because Support may not
+  along with a Variant that was never ordered. One caused by an Order says which. `getProduct` leaves stock out, because Support may not
   see it; `getProductStock` has it.
+- `src/operations/orders.ts`: Orders. `createOrder` is the only way to create one, wherever it comes from
+  ([ADR 0004](docs/adr/0004-record-payments-not-process-them.md)). It locks the Variants with `lockToOrder`, always in
+  the same order, so that two Orders for the last item cannot both have it. An Order keeps its tax rate,
+  tax and shipping fee, and its Order Lines their name, SKU and price, so read them from there
+  and never from the Product or the settings. `addUpOrder` in `order-totals.ts` works out what it comes
+  to, and the page uses it too, to show that beforehand.
+- `src/operations/store-days.ts`: filters by day, which begin and end with the day in the Store's time zone.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the
   one to show. An operation that makes images go away passes their addresses to the `removeFiles` that
@@ -203,7 +209,10 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   put a `ChangeArea` around the table, which says how they went even when the row is gone. What can be
   done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`, with the
   parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone. One with too many
-  columns for a tablet is `isWide`; classes that depend on whether rows are cards start with `as-table:`.
+  columns for a tablet is `isWide`; a filter by day has `isDay`; classes that depend on whether rows are cards start with `as-table:`.
+- `src/app/(shell)/orders/new`: the page for creating an Order. Its link holds the Customer and what is
+  searched for, which the server looks up; the Order Lines, address and fee stay in the page until the
+  Order is placed, so searching or creating a Customer never loses them.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.
@@ -230,7 +239,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `tests/operations`: nearly all tests. Each gets an empty database, and stand-ins for email, image
   storage and the clock.
 - `tests/browser`: only what operation tests cannot see. They share one Store; a test that changes
-  something about a Staff Member adds its own with `addStaff`.
+  something about a Staff Member adds its own with `addStaff`. Once there is an Order, that Store's
+  currency is locked, and its tax rate is what the totals are checked with, so no test changes either.
 
 After changing `src/server/db/schema.ts`, run `pnpm db:generate` to write a migration to `drizzle/`,
 and `pnpm db:migrate` to apply it.

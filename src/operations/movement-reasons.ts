@@ -1,4 +1,4 @@
-/** Why stock can change. Orders will bring the first two. */
+/** Why stock can change. The first two always come from an Order. */
 export const movementReasons = [
   "order",
   "cancellation",

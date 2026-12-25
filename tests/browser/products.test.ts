@@ -1,7 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { eq } from "drizzle-orm";
 import { product, variant } from "@/server/db/schema";
-import { orderProduct, orderVariant } from "../support/store";
 import { arriveAs, test } from "../support/visitor";
 
 const names = (page: Page) => page.getByRole("rowheader");
@@ -130,6 +129,7 @@ test("several Products are archived at once from the list, and one made Active a
 test("whoever deletes a Product that has been ordered is offered to archive it instead", async ({
   page,
   db,
+  order,
   addStaff,
   addProducts,
 }) => {
@@ -145,7 +145,8 @@ test("whoever deletes a Product that has been ordered is offered to archive it i
 
   // It is ordered after the page has loaded.
   await page.getByRole("button", { name: "Delete" }).click();
-  await orderProduct({ db }, id);
+  const [only] = await db.select().from(variant).where(eq(variant.productId, id));
+  await order(only!.id);
   await dialog.getByRole("button", { name: "Delete for good" }).click();
   await expect(dialog.getByText(refusal)).toBeFocused();
   await expect(dialog.getByRole("button", { name: "Delete for good" })).toHaveCount(0);
@@ -306,6 +307,7 @@ test("what was typed in the details stays there while the first Option is saved,
 test("values are reordered by keyboard, and Variants removed, added again and taken off sale", async ({
   page,
   db,
+  order,
   addStaff,
   addProducts,
 }) => {
@@ -351,7 +353,7 @@ test("values are reordered by keyboard, and Variants removed, added again and ta
     .where(eq(variant.sku, `${word}-01`));
   expect(ordered).toBeDefined();
   await page.getByRole("button", { name: "Remove L" }).click();
-  await orderVariant({ db }, ordered!.id);
+  await order(ordered!.id);
   await page.getByRole("dialog").getByRole("button", { name: "Remove Variant" }).click();
   await expect(
     page.getByText(

@@ -18,7 +18,14 @@ import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
 import { changeVariant, setVariantPrices } from "@/operations/variants";
 import { test } from "../support/operations";
-import { addCategory, join, orderProduct, setOptions, setUpFernway } from "../support/store";
+import {
+  addCategory,
+  join,
+  orderVariant,
+  prepareOrder,
+  setOptions,
+  setUpFernway,
+} from "../support/store";
 
 /** What a Manager fills in for a Product, apart from its Category. */
 const oakTable = {
@@ -543,7 +550,8 @@ test("a Product that was ordered cannot be deleted, but can be archived", async 
   const ada = await setUpFernway(dependencies);
   const categoryId = await addCategory(dependencies, ada, "Furniture");
   const id = await createProduct(dependencies, ada, { ...oakTable, categoryId });
-  await orderProduct(dependencies, id);
+  const { variants } = (await getProduct(dependencies, ada, id))!;
+  await orderVariant(dependencies, ada, variants[0]!.id);
   const log = await listActivity(dependencies, ada);
 
   await expect(deleteProduct(dependencies, ada, id)).rejects.toThrow(RefusedError);
@@ -568,8 +576,10 @@ test("a Product that is ordered just as it is deleted keeps it or is gone", asyn
   for (let round = 0; round < 10; round++) {
     const sku = `OAK-${round}`;
     const id = await createProduct(dependencies, ada, { ...oakTable, sku, categoryId });
+    const { variants } = (await getProduct(dependencies, ada, id))!;
+    const place = await prepareOrder(dependencies, ada, variants[0]!.id);
     const [ordering, deleting] = await Promise.allSettled([
-      orderProduct(dependencies, id),
+      place(),
       deleteProduct(dependencies, ada, id),
     ]);
 

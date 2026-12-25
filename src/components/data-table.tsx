@@ -28,6 +28,8 @@ type DataTableProps<Row extends { id: string }, View extends AnyView = AnyView> 
   /** What the operation returns, without waiting for it: the table shows that it is loading. */
   list: Promise<ListPage<Row>>;
   listView: ListView<View>;
+  /** Whether it has so many columns that its rows are cards on tablets too. */
+  isWide?: boolean;
   /** Without it, the list cannot be searched, only filtered. */
   searchLabel?: string;
   filters?: TableFilter<Exclude<keyof View & string, keyof AnyView>>[];
@@ -93,7 +95,7 @@ function describeResults<Row extends { id: string }, View extends AnyView>(
 async function Results<Row extends { id: string }, View extends AnyView>(
   props: DataTableProps<Row, View>,
 ) {
-  const { names, listView, columns, bulkActions, empty } = props;
+  const { names, listView, columns, isWide, bulkActions, empty } = props;
   const list = await props.list;
   const { rows, total, page, pageCount } = list;
 
@@ -118,7 +120,13 @@ async function Results<Row extends { id: string }, View extends AnyView>(
             {listView.isNarrowed ? "Try other words or filters, or show everything." : empty}
           </p>
         ) : (
-          <Table label={names.many} columns={columns} rows={rows} listView={listView} />
+          <Table
+            label={names.many}
+            columns={columns}
+            rows={rows}
+            listView={listView}
+            isWide={isWide}
+          />
         )}
         {pageCount > 1 && (
           <nav

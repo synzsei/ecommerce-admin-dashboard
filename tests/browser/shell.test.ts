@@ -94,6 +94,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
   for (const stop of [
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
+    main.getByRole("link", { name: "Orders" }),
     main.getByRole("link", { name: "Products" }),
     main.getByRole("link", { name: "Inventory" }),
     main.getByRole("link", { name: "Categories" }),
@@ -159,6 +160,9 @@ test.describe("on a phone 360 px wide", () => {
     addProducts,
     addProductWithOptions,
     addCustomer,
+    findVariants,
+    stockUp,
+    order,
     askForReset,
     invite,
   }) => {
@@ -200,6 +204,15 @@ test.describe("on a phone 360 px wide", () => {
     await page.getByRole("link", { name: customer.name }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(customer.name);
     expect(await sidewaysScroll(page), "a Customer").toBe(0);
+    const [{ id } = { id: "" }] = await findVariants(word);
+    await page.goto(`/orders/${await order(id)}`);
+    await expect(page.getByRole("table", { name: "Order Lines" })).toBeVisible();
+    expect(await sidewaysScroll(page), "an Order").toBe(0);
+    await stockUp(id, 1);
+    await page.goto(`/orders/new?customer=${customer.id}&variants=${word}`);
+    await page.getByRole("button", { name: `Add ${word} 01` }).click();
+    await expect(page.getByLabel(`Quantity of ${word} 01`)).toBeVisible();
+    expect(await sidewaysScroll(page), "a new Order").toBe(0);
   });
 
   test("the rail is a bottom bar and the grid a single column", async ({ page }) => {
@@ -252,7 +265,7 @@ test.describe("on a phone 360 px wide", () => {
     // Everything that Support may open fits.
     await page.context().clearCookies();
     await arriveAs(page, await addStaff({ role: "support" }));
-    await expect(main.getByRole("link")).toHaveCount(4);
+    await expect(main.getByRole("link")).toHaveCount(5);
     await expect(main.getByRole("button")).toHaveCount(0);
   });
 });

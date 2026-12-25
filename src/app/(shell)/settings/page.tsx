@@ -9,8 +9,9 @@ import { StoreLogo } from "@/components/store-logo";
 import { TextAreaField } from "@/components/text-area-field";
 import { TextField } from "@/components/text-field";
 import { currencies, currencyNames, writeAmount } from "@/operations/money";
+import { writeTaxRate } from "@/operations/order-totals";
 import { isAllowed } from "@/operations/permissions";
-import { getStoreSettings, writeTaxRate } from "@/operations/store-settings";
+import { getStoreSettings } from "@/operations/store-settings";
 import { describeTimeZone, formatMoment, timeZones } from "@/operations/time-zone";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
@@ -25,7 +26,7 @@ export default async function StoreSettingsPage() {
 
   const dependencies = getDependencies();
   const settings = await getStoreSettings(dependencies, actor);
-  const { logo, currency, timeZone } = settings;
+  const { logo, currency, isCurrencyLocked, timeZone } = settings;
   // What the fields of each form start with, as someone would type it.
   const contact = {
     name: settings.name,
@@ -67,14 +68,21 @@ export default async function StoreSettingsPage() {
         </Card>
         <Card title="Currency and time zone" className="sm:col-span-2">
           <p className="text-muted-foreground">
-            A new currency does not convert anything: $5.00 becomes €5.00.
+            {isCurrencyLocked
+              ? "The currency can no longer change, because there are Orders in it."
+              : "A new currency does not convert anything: $5.00 becomes €5.00. Once there is an Order, it can no longer change."}
           </p>
           <EditForm
-            what="currency and time zone"
-            saved={{ currency, timeZone }}
+            what={isCurrencyLocked ? "time zone" : "currency and time zone"}
+            saved={isCurrencyLocked ? { timeZone } : { currency, timeZone }}
             onSave={changeStoreSettings}
           >
-            <SelectField label="Currency" name="currency" defaultValue={currency}>
+            <SelectField
+              label="Currency"
+              name="currency"
+              defaultValue={currency}
+              disabled={isCurrencyLocked}
+            >
               {currencies.map((code) => (
                 <option key={code} value={code}>
                   {currencyNames.of(code)} ({code})

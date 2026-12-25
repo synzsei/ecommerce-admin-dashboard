@@ -240,7 +240,9 @@
     color: var(--foreground);
   }
 
-  :focus-visible {
+  :focus-visible,
+  /* The button inside it that opens the calendar has focus without the field counting as focused. */
+  input[type="date"]:focus-within {
     outline: 3px solid var(--ring);
     outline-offset: 2px;
   }

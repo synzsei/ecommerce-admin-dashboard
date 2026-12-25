@@ -14,7 +14,14 @@ import {
   setVariantPrices,
 } from "@/operations/variants";
 import { test } from "../support/operations";
-import { addCategory, join, orderVariant, setOptions, setUpFernway } from "../support/store";
+import {
+  addCategory,
+  join,
+  orderVariant,
+  prepareOrder,
+  setOptions,
+  setUpFernway,
+} from "../support/store";
 
 /** Creates a T-shirt without Options and returns its id. */
 async function addShirt(dependencies: Dependencies, actor: StaffMember, values = {}) {
@@ -434,7 +441,7 @@ test("a Variant that has been ordered cannot be removed, but can be taken off sa
   const ada = await setUpFernway(dependencies);
   const id = await addShirtIn(dependencies, ada, { Size: ["S", "M"], Color: ["Red", "Blue"] });
   const ordered = await findVariant(dependencies, ada, id, "M, Blue");
-  await orderVariant(dependencies, ordered);
+  await orderVariant(dependencies, ada, ordered);
   const before = await getProduct(dependencies, ada, id);
   const log = await listActivity(dependencies, ada);
   const refusal =
@@ -478,7 +485,7 @@ test("when an Option goes, the Variant that has been ordered is the one that sta
   const ada = await setUpFernway(dependencies);
   const id = await addShirtIn(dependencies, ada, { Size: ["S", "M"] });
   const medium = await findVariant(dependencies, ada, id, "M");
-  await orderVariant(dependencies, medium);
+  await orderVariant(dependencies, ada, medium);
 
   await setVariantOnSale(dependencies, ada, id, medium, false);
   // A Product without Options says nothing of Variants, so nobody could put it on sale again.
@@ -490,7 +497,7 @@ test("when an Option goes, the Variant that has been ordered is the one that sta
   expect(await readVariants(dependencies, ada, id)).toMatchObject([{ id: medium, sku: "TEE-M" }]);
 
   await setOptions(dependencies, ada, id, { Size: ["M", "S"] });
-  await orderVariant(dependencies, await findVariant(dependencies, ada, id, "S"));
+  await orderVariant(dependencies, ada, await findVariant(dependencies, ada, id, "S"));
   await expect(setOptions(dependencies, ada, id, {})).rejects.toThrow(
     "S has been ordered, so it cannot be removed.",
   );
@@ -535,8 +542,9 @@ test("a Variant that is ordered just as it is removed stays or is gone", async (
   // Several rounds, because one could go well by luck.
   for (const name of sizes.slice(1)) {
     const variant = await findVariant(dependencies, ada, id, name);
+    const place = await prepareOrder(dependencies, ada, variant);
     const [ordering, removing] = await Promise.allSettled([
-      orderVariant(dependencies, variant),
+      place(),
       removeVariant(dependencies, ada, id, variant),
     ]);
 
@@ -616,7 +624,7 @@ test("what replaces an Option takes after the Variants that stay", async ({ depe
   const [red, blue] = await readVariants(dependencies, ada, id);
   await setVariantOnSale(dependencies, ada, id, red!.id, false);
   await changeVariant(dependencies, ada, id, blue!.id, { price: "99", compareAtPrice: "" });
-  await orderVariant(dependencies, blue!.id);
+  await orderVariant(dependencies, ada, blue!.id);
 
   await setOptions(dependencies, ada, id, { Size: ["S"], Fit: ["Slim", "Wide"] });
 

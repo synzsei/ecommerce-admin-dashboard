@@ -1,4 +1,4 @@
-type DetailListProps = { details: { term: string; value: string }[] };
+type DetailListProps = { details: { term: string; value: React.ReactNode }[] };
 
 /** Everything about something, for whoever may not change it. A value may take several lines. */
 export function DetailList({ details }: DetailListProps) {
