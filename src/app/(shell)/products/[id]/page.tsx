@@ -1,3 +1,4 @@
+import clsx from "clsx";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -6,10 +7,12 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { PageHeadline } from "@/components/page-headline";
 import { listCategoryChoices } from "@/operations/categories";
 import { getStore } from "@/operations/get-store";
+import { getProductStock } from "@/operations/inventory";
 import { isAllowed } from "@/operations/permissions";
 import { getProduct } from "@/operations/products";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
+import { StockLink } from "../../inventory/stock-link";
 import { NotAllowed } from "../../not-allowed";
 import { change } from "../actions";
 import { ProductFields } from "../product-fields";
@@ -41,9 +44,12 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
 
   const canChange = isAllowed(actor, "products:manage");
   const dependencies = getDependencies();
-  const [{ currency }, categories] = await Promise.all([
+  const [{ currency }, categories, stock] = await Promise.all([
     getStore(dependencies, actor),
     listCategoryChoices(dependencies, actor),
+    isAllowed(actor, "inventory:view")
+      ? getProductStock(dependencies, actor, product.id)
+      : undefined,
   ]);
   const { images, options, variants } = product;
   const hasOptions = options.length > 0;
@@ -51,13 +57,18 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
   const { name, description, categoryId } = product;
   const details = { name, description, categoryId };
   const onlyVariant = writeVariant(variants[0]!);
+  /** Otherwise, each Variant has its own, in the table. */
+  const onlyStock = hasOptions ? undefined : stock?.[0];
   const saved = hasOptions ? details : { ...details, ...onlyVariant };
 
   return (
     <>
       <PageHeadline>{product.name}</PageHeadline>
       <BentoGrid>
-        <Card title="Details" className="sm:col-span-2 lg:col-span-3">
+        <Card
+          title="Details"
+          className={clsx("sm:col-span-2 lg:col-span-3", onlyStock && "lg:row-span-2")}
+        >
           {canChange ? (
             <EditForm what="details" saved={saved} onSave={change.bind(null, product.id)}>
               <ProductFields
@@ -78,6 +89,13 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
           </CardFigure>
           {canChange && <ProductActions product={product} />}
         </Card>
+        {onlyStock && (
+          <Card title="Stock" className="sm:col-span-2 lg:col-span-1">
+            <CardFigure>
+              <StockLink stock={onlyStock} name={product.name} />
+            </CardFigure>
+          </Card>
+        )}
         <Card title="Images" className="sm:col-span-2 lg:col-span-4">
           {canChange ? (
             <ImagesForm productId={product.id} images={images} variants={variants} />
@@ -100,7 +118,12 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
         )}
         {hasOptions && (
           <Card title="Variants" className="sm:col-span-2 lg:col-span-4">
-            <VariantTable product={product} currency={currency} canChange={canChange} />
+            <VariantTable
+              product={product}
+              currency={currency}
+              canChange={canChange}
+              stock={stock}
+            />
           </Card>
         )}
       </BentoGrid>

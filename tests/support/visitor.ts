@@ -235,6 +235,7 @@ export const pagePaths = [
   "/roles",
   "/products",
   "/products/new",
+  "/inventory",
   "/categories",
   "/staff",
   "/activity",

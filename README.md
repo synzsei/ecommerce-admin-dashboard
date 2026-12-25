@@ -172,6 +172,11 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
   is Active, so whatever sells one has to check `isOnSale` as well as the Product Status.
   `change-products.ts` holds what these operations share with those on Products.
+- `src/operations/inventory.ts`: stock, which is only ever the sum of a Variant's Stock Movements
+  ([ADR 0003](docs/adr/0003-stock-as-movements.md)). Whatever changes it locks the Variant first, so that
+  it cannot fall below zero, and adds a movement. The database refuses to change or delete one, except
+  along with a Variant that was never ordered. `getProduct` leaves stock out, because Support may not
+  see it; `getProductStock` has it.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the
   one to show. An operation that makes images go away passes their addresses to the `removeFiles` that
@@ -190,7 +195,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   including the cards on phones and the loading, empty and nothing-found states. For changes to a row,
   put a `ChangeArea` around the table, which says how they went even when the row is gone. What can be
   done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`, with the
-  parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone.
+  parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone. One with too many
+  columns for a tablet is `isWide`; classes that depend on whether rows are cards start with `as-table:`.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

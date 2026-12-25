@@ -3,9 +3,11 @@ import { SelectRow } from "@/app/select-rows";
 import { Table } from "@/components/data-table";
 import { ProductImage } from "@/components/product-image";
 import { StatusDot } from "@/components/status-dot";
+import type { VariantStock } from "@/operations/inventory";
 import { combinationKey, findMissing, nameCombination } from "@/operations/combinations";
 import { formatMoney, type Currency } from "@/operations/money";
 import type { Product } from "@/operations/products";
+import { StockLink } from "../../inventory/stock-link";
 import { AddVariantForm } from "./add-variant-form";
 import { VariantActions } from "./variant-actions";
 import { VariantPricesForm } from "./variant-prices-form";
@@ -13,10 +15,16 @@ import { writeVariant } from "./write-variant";
 
 const pricesFormId = "variant-prices";
 
-type VariantTableProps = { product: Product; currency: Currency; canChange: boolean };
+type VariantTableProps = {
+  product: Product;
+  currency: Currency;
+  canChange: boolean;
+  /** That of each Variant, for whoever may see it. */
+  stock?: VariantStock[];
+};
 
 /** The Variants of a Product with Options, and what can be done to them. */
-export function VariantTable({ product, currency, canChange }: VariantTableProps) {
+export function VariantTable({ product, currency, canChange, stock }: VariantTableProps) {
   const { id: productId, options, images, variants } = product;
   const missing = findMissing(options, variants).map((valueIds) => ({
     key: combinationKey(valueIds),
@@ -31,6 +39,7 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
       )}
       <Table
         label="Variants"
+        isWide={Boolean(stock)}
         rows={variants}
         columns={[
           {
@@ -39,7 +48,7 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
               <span className="flex items-center gap-3">
                 {canChange && <SelectRow formId={pricesFormId} id={id} name={name} />}
                 <ProductImage src={image?.url} description={image?.description} />
-                <span className="md:min-w-24">{name}</span>
+                <span className="as-table:min-w-24">{name}</span>
               </span>
             ),
           },
@@ -55,6 +64,17 @@ export function VariantTable({ product, currency, canChange }: VariantTableProps
             cell: ({ compareAtPrice }) =>
               compareAtPrice === null ? "None" : formatMoney(compareAtPrice, currency),
           },
+          ...(stock
+            ? [
+                {
+                  header: "Stock",
+                  kind: "number" as const,
+                  cell: ({ id, name }: Product["variants"][number]) => (
+                    <StockLink stock={stock.find((found) => found.id === id)} name={name} />
+                  ),
+                },
+              ]
+            : []),
           {
             header: "On sale",
             cell: ({ isOnSale }) => (

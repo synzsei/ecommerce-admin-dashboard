@@ -16,6 +16,7 @@ import {
   resendInvitation,
   revokeInvitation,
 } from "@/operations/invitations";
+import { changeThreshold, listStock, recordMovement } from "@/operations/inventory";
 import { NotAllowedError } from "@/operations/permissions";
 import { RefusedError } from "@/operations/refused-error";
 import type { StaffMember } from "@/operations/staff-member";
@@ -23,7 +24,7 @@ import { changeRole, deactivate, listStaff, reactivate } from "@/operations/staf
 import { changeStoreSettings, getStoreSettings } from "@/operations/store-settings";
 import { activity } from "@/server/db/schema";
 import { test } from "../support/operations";
-import { join, readToken, setUpFernway } from "../support/store";
+import { addProduct, join, readToken, setUpFernway } from "../support/store";
 
 /** Every entry as "who: what", the latest first. */
 async function readLog(
@@ -187,12 +188,15 @@ test("whoever loses their access or Role while making a change does not get to f
   const [{ id: invitationId } = { id: "" }] = await listInvitations(dependencies, ada);
   await createCategory(dependencies, ada, "Rugs");
   const { id: categoryId } = (await listCategories(dependencies, ada)).rows[0]!;
+  await addProduct(dependencies, ada, { name: "Wool rug", categoryId });
+  const { id: variantId } = (await listStock(dependencies, ada)).rows[0]!;
   const readAll = async () => ({
     staff: await listStaff(dependencies, ada),
     invitations: await listInvitations(dependencies, ada),
     look: await getDefaultAppearance(dependencies, ada),
     settings: await getStoreSettings(dependencies, ada),
     categories: await listCategories(dependencies, ada),
+    stock: await listStock(dependencies, ada),
     log: await readLog(dependencies, ada),
     emails: dependencies.email.messages.length,
   });
@@ -216,6 +220,8 @@ test("whoever loses their access or Role while making a change does not get to f
       () => createCategory(dependencies, bo, "Lighting"),
       () => renameCategory(dependencies, bo, categoryId, "Lighting"),
       () => deleteCategory(dependencies, bo, categoryId),
+      () => recordMovement(dependencies, bo, variantId, { kind: "restock", quantity: "1" }),
+      () => changeThreshold(dependencies, bo, variantId, { lowStockThreshold: "1" }),
     ]) {
       // Reactivating someone who is not Deactivated changes nothing, so there is nothing to refuse.
       const outcome = await attempt().catch((error: unknown) => error);

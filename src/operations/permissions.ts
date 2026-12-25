@@ -11,7 +11,10 @@ export const permissionGroups = [
       { id: "products:view", description: "View Products" },
       { id: "products:manage", description: "Create, change and archive Products and Categories" },
       { id: "inventory:view", description: "View stock and its history" },
-      { id: "inventory:manage", description: "Record restocks, corrections and damage" },
+      {
+        id: "inventory:manage",
+        description: "Record restocks, corrections and damage, and set low-stock thresholds",
+      },
     ],
   },
   {

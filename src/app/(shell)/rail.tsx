@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Boxes,
   LayoutGrid,
   Package,
   ScrollText,
@@ -28,6 +29,7 @@ export type RailPage = { href: string; label: string; icon: LucideIcon; permissi
 const pages: RailPage[] = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
   { href: "/products", label: "Products", icon: Package, permission: "products:view" },
+  { href: "/inventory", label: "Inventory", icon: Boxes, permission: "inventory:view" },
   { href: "/categories", label: "Categories", icon: Tags, permission: "products:view" },
   { href: "/staff", label: "Staff", icon: UsersRound, permission: "staff:manage" },
   { href: "/activity", label: "Activity Log", icon: ScrollText, permission: "activity:view" },

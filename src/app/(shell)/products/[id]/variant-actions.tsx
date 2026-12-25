@@ -39,7 +39,7 @@ export function VariantActions({
   const [isRemoving, setIsRemoving] = useState(false);
 
   return (
-    <div className="flex flex-wrap gap-2 md:justify-end">
+    <div className="flex flex-wrap gap-2 as-table:justify-end">
       <Dialog
         title={name}
         trigger={
@@ -116,7 +116,7 @@ function RemoveQuestion({ productId, variant, onDone }: RemoveQuestionProps) {
   return (
     <>
       <ChangeMessage result={result} />
-      {!isOrdered && <p>Its SKU and prices are lost. Taking it off sale keeps them.</p>}
+      {!isOrdered && <p>Its SKU, prices and stock are lost. Taking it off sale keeps them.</p>}
       {isOrdered && !result && <p>{explainWhyVariantKept(variant)}</p>}
       <div className="flex flex-wrap gap-2">
         {!isOrdered && (

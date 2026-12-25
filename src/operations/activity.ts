@@ -6,6 +6,7 @@ import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { requirePermission } from "./permissions";
 import { productStatusNames, type ProductStatus } from "./product-status";
+import { formatCount, formatDifference } from "./quantity";
 import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
@@ -34,6 +35,7 @@ const productDetailNames = {
   sku: "SKU",
   price: "price",
   compareAtPrice: '"compare at" price',
+  lowStockThreshold: "low-stock threshold",
 };
 type ProductDetail = keyof typeof productDetailNames;
 
@@ -83,7 +85,10 @@ export type Activity =
   | { kind: "option-value-renamed"; name: string; option: string; from: string; to: string }
   | { kind: "option-value-removed"; name: string; option: string; value: string }
   | { kind: "option-values-reordered"; name: string; option: string }
-  /** The name of a Variant includes that of its Product, as in "T-shirt, M, Blue". */
+  /**
+   * The name of a Variant includes that of its Product, as in "T-shirt, M, Blue". Without Options,
+   * it is only the Product's.
+   */
   | {
       kind: "variant-changed";
       name: string;
@@ -96,7 +101,15 @@ export type Activity =
   | { kind: "variant-put-on-sale"; name: string }
   | { kind: "variant-taken-off-sale"; name: string }
   | { kind: "variant-image-changed"; name: string }
-  | { kind: "variant-image-removed"; name: string };
+  | { kind: "variant-image-removed"; name: string }
+  /** Named as Variants are. */
+  | {
+      kind: "stock-moved";
+      name: string;
+      reason: "restock" | "correction" | "damage";
+      /** Below 0 for what went. */
+      quantity: number;
+    };
 
 const list = new Intl.ListFormat("en");
 
@@ -104,6 +117,17 @@ function describeChange(name: string, from: string | null, to: string | null) {
   if (from === null) return `Set the ${name} to ${to}`;
   if (to === null) return `Removed the ${name}, which was ${from}`;
   return `Changed the ${name} from ${from} to ${to}`;
+}
+
+function describeMovement({ name, reason, quantity }: Extract<Activity, { kind: "stock-moved" }>) {
+  switch (reason) {
+    case "restock":
+      return `Restocked ${name} with ${formatCount(quantity)}`;
+    case "damage":
+      return `Recorded damage to ${formatCount(-quantity)} of ${name}`;
+    case "correction":
+      return `Corrected the stock of ${name} by ${formatDifference(quantity)}`;
+  }
 }
 
 /** What happened, in words. The person is the Staff Member it happened to, if there is one. */
@@ -188,6 +212,8 @@ function describe(what: Activity, person: string | null) {
       return `Changed the image of ${what.name}`;
     case "variant-image-removed":
       return `Removed the image of its own from ${what.name}`;
+    case "stock-moved":
+      return describeMovement(what);
   }
 }
 

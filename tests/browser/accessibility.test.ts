@@ -167,6 +167,27 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("the stock of a Variant is accessible, also when recording a change", async ({
+      page,
+      addStaff,
+      addProducts,
+    }) => {
+      const word = await addProducts(1);
+      await arriveAs(page, await addStaff({ role: "manager" }));
+      await page.goto(`/inventory?search=${word}`);
+      await page.getByRole("button", { name: `Record a change to ${word} 01` }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel("How many came in").fill("3");
+      await expectAccessible(page);
+
+      await dialog.getByRole("button", { name: "Record" }).click();
+      await expect(page.getByText(`Recorded the restock of ${word} 01.`)).toBeFocused();
+      await expectAccessible(page);
+      await page.getByRole("link", { name: `${word} 01` }).click();
+      await expect(page.getByRole("table", { name: "Stock Movements" })).toBeVisible();
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();

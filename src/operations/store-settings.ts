@@ -14,6 +14,13 @@ import { describeTimeZone, timeZones } from "./time-zone";
 import type { Database, Transaction } from "@/server/db/database";
 import { store } from "@/server/db/schema";
 
+/** Also for a Variant's own. */
+export const thresholdInput = decimalInput({
+  decimals: 0,
+  max: 1_000_000,
+  message: "Enter a low-stock threshold that is a whole number from 0 to 1000000.",
+});
+
 /** As typed into a form. */
 const settingsInput = z.object({
   name: storeNameInput,
@@ -33,11 +40,7 @@ const settingsInput = z.object({
     message: "Enter a tax rate from 0 to 100, with at most 3 decimals, such as 8.25.",
   }),
   shippingFee: amountInput("a shipping fee"),
-  lowStockThreshold: decimalInput({
-    decimals: 0,
-    max: 1_000_000,
-    message: "Enter a low-stock threshold that is a whole number from 0 to 1000000.",
-  }),
+  lowStockThreshold: thresholdInput,
   salesTarget: amountInput("a Sales Target").refine(
     (cents) => cents > 0,
     "Enter a Sales Target above 0.",

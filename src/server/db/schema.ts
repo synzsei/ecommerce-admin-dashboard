@@ -18,6 +18,7 @@ import {
 import type { Activity } from "../../operations/activity";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
 import type { Currency } from "../../operations/money";
+import { movementReasons } from "../../operations/movement-reasons";
 import { productStatuses } from "../../operations/product-status";
 import { roles } from "../../operations/roles";
 
@@ -288,6 +289,8 @@ export const variant = pgTable(
     isOnSale: boolean().notNull().default(true),
     /** One of its Product's images. Without one, it shows the main one. */
     imageId: text().references(() => productImage.id, { onDelete: "set null" }),
+    /** Without one, the Store's applies. */
+    lowStockThreshold: integer(),
   },
   (table) => [
     index().on(table.productId),
@@ -316,6 +319,35 @@ export const variantValue = pgTable(
       foreignColumns: [optionValue.optionId, optionValue.id],
     }).onDelete("cascade"),
     index().on(table.optionId, table.valueId),
+  ],
+);
+
+export const movementReason = pgEnum("movement_reason", movementReasons);
+
+/**
+ * The Stock Movements, of which the sum is a Variant's stock (ADR 0003). A trigger, which only its
+ * migration shows, makes the database refuse to change one, or to delete it before its Variant.
+ */
+export const stockMovement = pgTable(
+  "stock_movement",
+  {
+    /** Those of one Variant are in the order they were made. */
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    variantId: text()
+      .notNull()
+      .references(() => variant.id, { onDelete: "cascade" }),
+    /** How many came in, or below 0, how many went. */
+    quantity: integer().notNull(),
+    reason: movementReason().notNull(),
+    at: moment().notNull(),
+    /** The cause: who recorded it. */
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id),
+  },
+  (table) => [
+    index().on(table.variantId, table.id),
+    check("stock_movement_moves_something", sql`${table.quantity} <> 0`),
   ],
 );
 

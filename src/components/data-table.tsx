@@ -28,7 +28,8 @@ type DataTableProps<Row extends { id: string }, View extends AnyView = AnyView> 
   /** What the operation returns, without waiting for it: the table shows that it is loading. */
   list: Promise<ListPage<Row>>;
   listView: ListView<View>;
-  searchLabel: string;
+  /** Without it, the list cannot be searched, only filtered. */
+  searchLabel?: string;
   filters?: TableFilter<Exclude<keyof View & string, keyof AnyView>>[];
   /** The first one names the row, and heads its card on phones. */
   columns: Column<Row, View["sort"]>[];
@@ -49,7 +50,7 @@ export function DataTable<Row extends { id: string }, View extends AnyView>(
   return (
     <TableNavigation>
       <TableForm
-        label={`Search ${names.many}`}
+        label={`${searchLabel ? "Search" : "Filter"} ${names.many}`}
         path={listView.path}
         link={listView.linkTo({})}
         searchLabel={searchLabel}
@@ -158,6 +159,8 @@ type TableProps<Row extends { id: string }, View extends AnyView> = {
   rows: Row[];
   /** Without it, the rows stay in the order they are given. */
   listView?: ListView<View>;
+  /** Whether it has so many columns that its rows are cards on tablets too. */
+  isWide?: boolean;
 };
 
 /** Just the rows, for a short list that needs no search or pages. */
@@ -166,24 +169,30 @@ export function Table<Row extends { id: string }, View extends AnyView = AnyView
   columns,
   rows,
   listView,
+  isWide = false,
 }: TableProps<Row, View>) {
   return (
     // The roles are there because some browsers drop them from a table that is laid out
     // differently, as it is on phones.
-    <table role="table" aria-label={label} className="block w-full md:table">
-      <thead role="rowgroup" className="block md:table-header-group">
-        <tr role="row" className="flex flex-wrap gap-2 pb-3 md:table-row">
+    <table
+      role="table"
+      aria-label={label}
+      data-wide={isWide || undefined}
+      className="block w-full as-table:table"
+    >
+      <thead role="rowgroup" className="block as-table:table-header-group">
+        <tr role="row" className="flex flex-wrap gap-2 pb-3 as-table:table-row">
           {columns.map((column) => (
             <Header key={column.header} column={column} listView={listView} />
           ))}
         </tr>
       </thead>
-      <tbody role="rowgroup" className="flex flex-col gap-3 md:table-row-group">
+      <tbody role="rowgroup" className="flex flex-col gap-3 as-table:table-row-group">
         {rows.map((row) => (
           <tr
             key={row.id}
             role="row"
-            className="flex flex-col gap-2 rounded-menu border border-border p-4 md:table-row md:border-0"
+            className="flex flex-col gap-2 rounded-menu border border-border p-4 as-table:table-row as-table:border-0"
           >
             {columns.map((column, index) => (
               <Cell key={column.header} column={column} isFirst={index === 0}>
@@ -212,8 +221,8 @@ function Header<Row, View extends AnyView>({
         role="columnheader"
         scope="col"
         className={clsx(
-          "sr-only font-medium md:not-sr-only md:table-cell md:px-3 md:py-2",
-          kind ? "md:text-right" : "md:text-left",
+          "sr-only font-medium as-table:not-sr-only as-table:table-cell as-table:px-3 as-table:py-2",
+          kind ? "as-table:text-right" : "as-table:text-left",
         )}
       >
         {header}
@@ -230,13 +239,13 @@ function Header<Row, View extends AnyView>({
       role="columnheader"
       scope="col"
       aria-sort={!isSorted ? "none" : isAscending ? "ascending" : "descending"}
-      className={clsx("font-medium", kind ? "md:text-right" : "md:text-left")}
+      className={clsx("font-medium", kind ? "as-table:text-right" : "as-table:text-left")}
     >
       <TableLink
         href={linkTo({ sort, direction: isAscending ? "desc" : "asc" })}
         className={clsx(
-          "inline-flex min-h-11 items-center gap-2 rounded-control border border-input px-4 md:border-transparent md:px-3",
-          isSorted ? "bg-tint md:bg-transparent" : "hover:bg-muted",
+          "inline-flex min-h-11 items-center gap-2 rounded-control border border-input px-4 as-table:border-transparent as-table:px-3",
+          isSorted ? "bg-tint as-table:bg-transparent" : "hover:bg-muted",
         )}
       >
         {header}
@@ -254,7 +263,7 @@ function Cell<Row>({ column: { header, kind }, isFirst, children }: CellProps<Ro
       <th
         role="rowheader"
         scope="row"
-        className="text-left font-medium wrap-anywhere md:border-t md:border-border md:p-3"
+        className="text-left font-medium wrap-anywhere as-table:border-t as-table:border-border as-table:p-3"
       >
         {children}
       </th>
@@ -264,14 +273,16 @@ function Cell<Row>({ column: { header, kind }, isFirst, children }: CellProps<Ro
     <td
       role="cell"
       className={clsx(
-        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere md:table-cell md:border-t md:border-border md:p-3",
-        kind && "md:text-right",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 wrap-anywhere as-table:table-cell as-table:border-t as-table:border-border as-table:p-3",
+        kind && "as-table:text-right",
         // Buttons break between words at most.
-        kind === "actions" && "md:wrap-normal",
-        kind === "number" && "tabular-nums md:whitespace-nowrap",
+        kind === "actions" && "as-table:wrap-normal",
+        kind === "number" && "tabular-nums as-table:whitespace-nowrap",
       )}
     >
-      {kind !== "actions" && <span className="text-muted-foreground md:hidden">{header}</span>}
+      {kind !== "actions" && (
+        <span className="text-muted-foreground as-table:hidden">{header}</span>
+      )}
       {children}
     </td>
   );
