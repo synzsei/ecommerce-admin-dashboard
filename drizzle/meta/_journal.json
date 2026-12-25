@@ -92,6 +92,20 @@
       "when": 1798161983903,
       "tag": "0012_product_images",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798174851845,
+      "tag": "0013_stock_movements",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798174852674,
+      "tag": "0014_stock_movements_are_permanent",
+      "breakpoints": true
     }
   ]
 }

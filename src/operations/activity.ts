@@ -6,6 +6,7 @@ import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { requirePermission } from "./permissions";
 import { productStatusNames, type ProductStatus } from "./product-status";
+import { formatCount, formatDifference } from "./quantity";
 import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
@@ -34,6 +35,7 @@ const productDetailNames = {
   sku: "SKU",
   price: "price",
   compareAtPrice: '"compare at" price',
+  lowStockThreshold: "low-stock threshold",
 };
 type ProductDetail = keyof typeof productDetailNames;
 
@@ -70,7 +72,8 @@ export type Activity =
       to: string | null;
     }
   | { kind: "product-status-changed"; name: string; from: ProductStatus; to: ProductStatus }
-  | { kind: "product-deleted"; name: string }
+  /** With the stock that it still had, if any, because its Stock Movements go too. */
+  | { kind: "product-deleted"; name: string; stock?: number }
   | { kind: "product-image-added"; name: string }
   | { kind: "product-image-removed"; name: string }
   | { kind: "product-image-described"; name: string }
@@ -92,11 +95,20 @@ export type Activity =
       to: string | null;
     }
   | { kind: "variant-added"; name: string }
-  | { kind: "variant-removed"; name: string }
+  /** With its stock, as when a Product is deleted. */
+  | { kind: "variant-removed"; name: string; stock?: number }
   | { kind: "variant-put-on-sale"; name: string }
   | { kind: "variant-taken-off-sale"; name: string }
   | { kind: "variant-image-changed"; name: string }
-  | { kind: "variant-image-removed"; name: string };
+  | { kind: "variant-image-removed"; name: string }
+  /** Named like a Variant, or without Options, like the Product. */
+  | {
+      kind: "stock-moved";
+      name: string;
+      reason: "restock" | "correction" | "damage";
+      /** Below 0 for what went. */
+      quantity: number;
+    };
 
 const list = new Intl.ListFormat("en");
 
@@ -104,6 +116,20 @@ function describeChange(name: string, from: string | null, to: string | null) {
   if (from === null) return `Set the ${name} to ${to}`;
   if (to === null) return `Removed the ${name}, which was ${from}`;
   return `Changed the ${name} from ${from} to ${to}`;
+}
+
+const describeLostStock = ({ stock }: { stock?: number }) =>
+  stock ? `, with a stock of ${formatCount(stock)}` : "";
+
+function describeMovement({ name, reason, quantity }: Extract<Activity, { kind: "stock-moved" }>) {
+  switch (reason) {
+    case "restock":
+      return `Restocked ${name} with ${formatCount(quantity)}`;
+    case "damage":
+      return `Recorded damage to ${formatCount(-quantity)} of ${name}`;
+    case "correction":
+      return `Corrected the stock of ${name} by ${formatDifference(quantity)}`;
+  }
 }
 
 /** What happened, in words. The person is the Staff Member it happened to, if there is one. */
@@ -151,7 +177,7 @@ function describe(what: Activity, person: string | null) {
     case "product-status-changed":
       return `Changed the Product Status of ${what.name} from ${productStatusNames[what.from]} to ${productStatusNames[what.to]}`;
     case "product-deleted":
-      return `Deleted the Product ${what.name}`;
+      return `Deleted the Product ${what.name}${describeLostStock(what)}`;
     case "product-image-added":
       return `Added an image to ${what.name}`;
     case "product-image-removed":
@@ -179,7 +205,7 @@ function describe(what: Activity, person: string | null) {
     case "variant-added":
       return `Added the Variant ${what.name}`;
     case "variant-removed":
-      return `Removed the Variant ${what.name}`;
+      return `Removed the Variant ${what.name}${describeLostStock(what)}`;
     case "variant-put-on-sale":
       return `Put ${what.name} on sale`;
     case "variant-taken-off-sale":
@@ -188,6 +214,8 @@ function describe(what: Activity, person: string | null) {
       return `Changed the image of ${what.name}`;
     case "variant-image-removed":
       return `Removed the image of its own from ${what.name}`;
+    case "stock-moved":
+      return describeMovement(what);
   }
 }
 

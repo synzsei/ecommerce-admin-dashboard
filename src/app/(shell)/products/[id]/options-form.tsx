@@ -302,7 +302,8 @@ function Preview({ saved, options, variants }: PreviewProps) {
   return (
     <p>
       {added.length > 0 && `Saving adds ${counted(added)}. `}
-      {dropped.length > 0 && `Saving removes ${counted(dropped)}, with their SKUs and prices.`}
+      {dropped.length > 0 &&
+        `Saving removes ${counted(dropped)}, with their SKUs, prices and stock.`}
     </p>
   );
 }

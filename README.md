@@ -163,15 +163,21 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   the Store's own currency or time zone, so never format either in another way.
 - `src/operations/list-view.ts`: what the lists in tables have in common. An operation behind one takes
   its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
-  `listViewShape`, as `categories.ts` does.
+  `listViewShape`, as `categories.ts` does, or for one that cannot be searched, with the rest of its parts.
 - `src/operations/products.ts`: Products. Every Product has at least one Variant, which has the SKU and
-  prices. One without Options has exactly one, which pages never mention. The `order_line` table exists
+  prices. One without Options has exactly one, which pages about Products never mention;
+  the Inventory lists it under the Product's name. The `order_line` table exists
   only so that what has been ordered cannot be deleted; nothing fills it yet.
 - `src/operations/variants.ts`: Options, and the Variants they make. `changeOptions` takes all Options of
   a Product as they should be; `planVariants` in `combinations.ts` decides which Variants stay, go and
   are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
   is Active, so whatever sells one has to check `isOnSale` as well as the Product Status.
   `change-products.ts` holds what these operations share with those on Products.
+- `src/operations/inventory.ts`: stock, which is only ever the sum of a Variant's Stock Movements
+  ([ADR 0003](docs/adr/0003-stock-as-movements.md)). Whatever changes it locks the Variant first, so that
+  it cannot fall below zero, and adds a movement. The database refuses to change or delete one, except
+  along with a Variant that was never ordered. `getProduct` leaves stock out, because Support may not
+  see it; `getProductStock` has it.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the
   one to show. An operation that makes images go away passes their addresses to the `removeFiles` that
@@ -190,7 +196,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   including the cards on phones and the loading, empty and nothing-found states. For changes to a row,
   put a `ChangeArea` around the table, which says how they went even when the row is gone. What can be
   done to several rows at once goes into `bulkActions`, as in `products/archive-form.tsx`, with the
-  parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone.
+  parts in `src/app/select-rows.tsx`. A short list without search or pages uses `Table` alone. One with too many
+  columns for a tablet is `isWide`; classes that depend on whether rows are cards start with `as-table:`.
 - `src/components`: the building blocks of every page, such as cards, tab pills, buttons and menus.
   Signed in, open `/building-blocks` to see them all; add new ones there, because the accessibility
   tests check that page in every Theme Preset, in light and dark.

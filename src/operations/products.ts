@@ -13,6 +13,7 @@ import {
 } from "./change-products";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
+import { readProductStock } from "./inventory";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
 import type { Currency } from "./money";
 import { requirePermission } from "./permissions";
@@ -242,8 +243,10 @@ export async function deleteProduct(dependencies: Dependencies, actor: StaffMemb
   await changeProducts(dependencies, actor, async (tx, removeFiles) => {
     const found = await lockProduct(tx, id);
     if (found.isOrdered) throw new RefusedError(explainWhyKept(found));
+    const variants = await readProductStock(tx, id);
+    const stock = variants.reduce((sum, variant) => sum + variant.stock, 0);
     await tx.delete(product).where(eq(product.id, id));
     removeFiles(found.images.map(({ url }) => url));
-    return [{ kind: "product-deleted", name: found.name }];
+    return [{ kind: "product-deleted", name: found.name, stock }];
   });
 }

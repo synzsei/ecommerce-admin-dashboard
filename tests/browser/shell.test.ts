@@ -95,6 +95,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
     page.getByRole("link", { name: "Skip to content" }),
     main.getByRole("link", { name: "Dashboard" }),
     main.getByRole("link", { name: "Products" }),
+    main.getByRole("link", { name: "Inventory" }),
     main.getByRole("link", { name: "Categories" }),
     main.getByRole("link", { name: "Staff" }),
     main.getByRole("link", { name: "Activity Log" }),
@@ -184,6 +185,11 @@ test.describe("on a phone 360 px wide", () => {
     await page.getByRole("link", { name: `${word} 01` }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${word} 01`);
     expect(await sidewaysScroll(page), "a Product").toBe(0);
+    await page.goto(`/inventory?search=${word}`);
+    expect(await sidewaysScroll(page), "the Inventory").toBe(0);
+    await page.getByRole("link", { name: `${word} 01` }).click();
+    await expect(page.getByRole("heading", { name: "Stock Movements" })).toBeVisible();
+    expect(await sidewaysScroll(page), "the stock of a Variant").toBe(0);
     await page.goto(await addProductWithOptions());
     await expect(page.getByRole("table", { name: "Variants" })).toBeVisible();
     expect(await sidewaysScroll(page), "a Product with Options").toBe(0);

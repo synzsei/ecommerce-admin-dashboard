@@ -115,7 +115,8 @@ type TableFormProps = {
   path: string;
   /** The link to the first page of the current view. */
   link: string;
-  searchLabel: string;
+  /** Without it, there is only filtering. */
+  searchLabel?: string;
   filters: TableFilter[];
 };
 
@@ -134,7 +135,8 @@ type Draft = {
 /** Searches and filters a table. It keeps how the table is sorted. */
 export function TableForm({ label, path, link, searchLabel, filters }: TableFormProps) {
   const { open } = useNavigation();
-  const fieldNames = ["search", ...filters.map(({ name }) => name)];
+  const filterNames: string[] = filters.map(({ name }) => name);
+  const fieldNames = searchLabel ? ["search", ...filterNames] : filterNames;
   const [draft, setDraft] = useState<Draft>({ link, edits: {}, submitted: {} });
   if (draft.link !== link) {
     // Another view has loaded, such as after going back in the browser. Its fields show what it was
@@ -171,15 +173,17 @@ export function TableForm({ label, path, link, searchLabel, filters }: TableForm
       {others.map(([name, value]) => (
         <input key={name} type="hidden" name={name} value={value} />
       ))}
-      <div className="min-w-0 sm:flex-2 sm:basis-56">
-        <TextField
-          label={searchLabel}
-          type="search"
-          name="search"
-          value={values.search ?? ""}
-          onChange={(event) => choose("search", event.target.value)}
-        />
-      </div>
+      {searchLabel && (
+        <div className="min-w-0 sm:flex-2 sm:basis-56">
+          <TextField
+            label={searchLabel}
+            type="search"
+            name="search"
+            value={values.search ?? ""}
+            onChange={(event) => choose("search", event.target.value)}
+          />
+        </div>
+      )}
       {filters.map(({ name, label, any, options }) => (
         <div key={name} className="min-w-0 sm:flex-1 sm:basis-44">
           <SelectField

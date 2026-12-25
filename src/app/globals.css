@@ -192,6 +192,19 @@
   --text-headline--letter-spacing: -0.035em;
 }
 
+/* Where the rows of a table are laid out as one, rather than as cards. One with many columns, marked
+   as wide, needs more room for that. */
+@custom-variant as-table {
+  @media (width >= 64rem) {
+    @slot;
+  }
+  @media (width >= 48rem) {
+    &:not([data-wide], [data-wide] *) {
+      @slot;
+    }
+  }
+}
+
 @utility surface-ink {
   background-color: var(--ink);
   color: var(--ink-foreground);
