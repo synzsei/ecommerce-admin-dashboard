@@ -3,12 +3,12 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
-import type { Outcome } from "./outcome";
+import type { CreateOutcome } from "./outcome";
 import { useChange } from "./use-change";
 
 type CreateFormProps<Input extends { name: string }> = {
-  /** The Server Action that creates it from the fields, and returns its id. */
-  onCreate: (input: Input) => Promise<Outcome & { id?: string }>;
+  /** The Server Action that creates it from the fields. */
+  onCreate: (input: Input) => Promise<CreateOutcome>;
   /** The page of what was created is at its id below this one, such as "/products". */
   path: string;
   /** What the button says. */

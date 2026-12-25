@@ -1,11 +1,15 @@
 import { unstable_rethrow } from "next/navigation";
+import type { ChangeResult } from "@/components/change-message";
 
 /** How a Server Action went: a problem to show, or nothing if it worked. */
 export type Outcome = {
   problem?: string;
   /** The page of whatever is in the way, if there is one. */
-  link?: { href: string; label: string };
+  link?: ChangeResult["link"];
 };
+
+/** Also has the id of what was created, for opening its page. */
+export type CreateOutcome = Outcome & { id?: string };
 
 export const unexpectedProblem = "That did not work. Try again.";
 

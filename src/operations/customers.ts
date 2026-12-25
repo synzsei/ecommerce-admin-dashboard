@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { customerDetails, recordActivity } from "./activity";
+import { customerDetails, recordActivity, type Activity } from "./activity";
 import { readBrokenConstraint } from "./broken-constraint";
 import type { Dependencies } from "./dependencies";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
@@ -39,12 +39,11 @@ export const customerViewInput = z.object({
   sort: z.enum(["name", "email"]).default("name"),
 });
 
-/** Whether the phone number has the text in it. What is written between the digits does not matter. */
+/** Whether the phone number has the text in it. Only its letters and digits matter. */
 function hasPhone(text: string) {
-  const isNumber = /\d/.test(text) && /^[\d\s()+./-]+$/.test(text);
-  if (!isNumber) return contains(customer.phone, text);
-  const digits = sql`regexp_replace(${customer.phone}, '[^0-9]', '', 'g')`;
-  return contains(digits, text.replace(/\D/g, ""));
+  const sought = text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!sought) return undefined;
+  return contains(sql`regexp_replace(lower(${customer.phone}), '[^a-z0-9]', '', 'g')`, sought);
 }
 
 /** The Customers, each with how to reach them. */
@@ -108,14 +107,21 @@ function requireReachable({ email, phone }: Pick<Customer, "email" | "phone">) {
   if (!email && !phone) throw new RefusedError("Enter an email address or a phone number.");
 }
 
-/** Makes a change to the Customers. The email address is the one that it gives someone, if any. */
+/**
+ * Makes a change to the Customers, and records what the work says it did. The email address is the
+ * one that it gives someone, if any.
+ */
 async function changeCustomers(
-  { db }: Dependencies,
+  { db, clock }: Dependencies,
+  actor: StaffMember,
   email: string | null | undefined,
-  work: (tx: Transaction) => Promise<void>,
+  work: (tx: Transaction) => Promise<Activity[]>,
 ) {
+  requirePermission(actor, "customers:manage");
   try {
-    await db.transaction(work);
+    await db.transaction(async (tx) => {
+      for (const what of await work(tx)) await recordActivity({ db: tx, clock }, actor, what);
+    });
   } catch (error) {
     if (!email || readBrokenConstraint(error) !== "customer_email_unique") throw error;
     const [holder] = await db
@@ -134,14 +140,12 @@ export async function createCustomer(
   actor: StaffMember,
   input: CustomerInput,
 ) {
-  requirePermission(actor, "customers:manage");
   const values = customerInput.parse(input);
-  requireReachable(values);
   const id = randomUUID();
-  await changeCustomers(dependencies, values.email, async (tx) => {
+  await changeCustomers(dependencies, actor, values.email, async (tx) => {
+    requireReachable(values);
     await tx.insert(customer).values({ id, ...values });
-    const what = { kind: "customer-created", customerId: id } as const;
-    await recordActivity({ db: tx, clock: dependencies.clock }, actor, what);
+    return [{ kind: "customer-created", customerId: id }];
   });
   return id;
 }
@@ -153,21 +157,15 @@ export async function changeCustomer(
   id: string,
   input: Partial<CustomerInput>,
 ) {
-  requirePermission(actor, "customers:manage");
   const changes = customerChanges.parse(input);
-  await changeCustomers(dependencies, changes.email, async (tx) => {
+  await changeCustomers(dependencies, actor, changes.email, async (tx) => {
     // Locked, so that a simultaneous change waits and then starts from what this one left.
     const [before] = await tx.select().from(customer).where(eq(customer.id, id)).for("update");
     if (!before) throw new RefusedError("This Customer no longer exists.");
     const after = { ...before, ...changes };
     requireReachable(after);
     const changed = customerDetails.filter((detail) => after[detail] !== before[detail]);
-    if (changed.length === 0) return;
-
-    await tx.update(customer).set(changes).where(eq(customer.id, id));
-    for (const detail of changed) {
-      const what = { kind: "customer-changed", customerId: id, detail } as const;
-      await recordActivity({ db: tx, clock: dependencies.clock }, actor, what);
-    }
+    if (changed.length > 0) await tx.update(customer).set(changes).where(eq(customer.id, id));
+    return changed.map((detail) => ({ kind: "customer-changed", customerId: id, detail }));
   });
 }

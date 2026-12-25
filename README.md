@@ -194,7 +194,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
   into words for the form, or through `makeChange`, which also finds out who is acting and refreshes
   the page. A form that changes several fields of something is an `EditForm`, which sends only what was
-  edited. A `CreateForm` creates something and opens its page.
+  edited. `src/app/create-form.tsx` is the form for creating something that has a page of its
+  own, which it then opens.
 - `src/app/list-view.ts` and `src/components/data-table.tsx`: the table for lists that grow,
   unlike those on the Staff page. The Activity Log came before it, and has its own filters and pages. `readListView`
   reads the view from the page's link and writes the links to other views; `DataTable` draws the rest,

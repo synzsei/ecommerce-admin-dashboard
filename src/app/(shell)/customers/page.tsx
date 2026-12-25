@@ -29,7 +29,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
       </PageHeadline>
       {canChange && (
         <Link href="/customers/new" className={`${buttonStyle()} self-start`}>
-          Add a Customer
+          Create a Customer
         </Link>
       )}
       <Card title="Customers">
@@ -53,8 +53,8 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
           ]}
           empty={
             canChange
-              ? "Add the first one with the button above."
-              : "They will be listed here once someone adds them."
+              ? "Create the first one with the button above."
+              : "They will be listed here once someone creates them."
           }
         />
       </Card>

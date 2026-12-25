@@ -232,7 +232,7 @@ function describe(what: Activity, person: string | null) {
     case "customer-created":
       return `Created the Customer ${person}`;
     case "customer-changed":
-      return `Changed the ${customerDetailNames[what.detail]} of ${person}`;
+      return `Changed the ${customerDetailNames[what.detail]} of the Customer ${person}`;
   }
 }
 

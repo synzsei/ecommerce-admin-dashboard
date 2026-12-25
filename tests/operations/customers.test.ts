@@ -189,8 +189,8 @@ test("changing a Customer records which details, but not what they were", async 
     address: null,
   });
   expect(await descriptions()).toEqual([
-    "Changed the address of Bo Reyes",
-    "Changed the phone number of Bo Reyes",
+    "Changed the address of the Customer Bo Reyes",
+    "Changed the phone number of the Customer Bo Reyes",
     "Created the Customer Bo Reyes",
   ]);
 
@@ -198,10 +198,10 @@ test("changing a Customer records which details, but not what they were", async 
 
   // Entries follow the name, so that it can disappear from all of them.
   expect(await descriptions()).toEqual([
-    "Changed the email address of Bo Lund",
-    "Changed the name of Bo Lund",
-    "Changed the address of Bo Lund",
-    "Changed the phone number of Bo Lund",
+    "Changed the email address of the Customer Bo Lund",
+    "Changed the name of the Customer Bo Lund",
+    "Changed the address of the Customer Bo Lund",
+    "Changed the phone number of the Customer Bo Lund",
     "Created the Customer Bo Lund",
   ]);
   await expect(changeCustomer(dependencies, ada, "made-up", { name: "Cy" })).rejects.toThrow(
@@ -309,6 +309,9 @@ test("Customers can be searched by name, email address or phone number", async (
   expect(await found("555.010.0199")).toEqual(["Bo Reyes"]);
   expect(await found("030 12 34 56")).toEqual(["Cy Moss"]);
   expect(await found("ext 7")).toEqual(["Cy Moss"]);
+  expect(await found("030-123456 EXT. 7")).toEqual(["Cy Moss"]);
+  // With the hyphens of a web page.
+  expect(await found("010\u20110199")).toEqual(["Bo Reyes"]);
   // Digits next to words are not a phone number, and signs alone are not one either.
   expect(await found("Moss 030")).toEqual([]);
   expect(await found("--")).toEqual([]);

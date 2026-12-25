@@ -21,7 +21,7 @@ export default async function NewCustomerPage() {
         A new <IconPill icon={UserRoundPlus} /> Customer
       </PageHeadline>
       <Card title="Details" className="max-w-3xl">
-        <CreateForm onCreate={create} path="/customers" label="Add Customer">
+        <CreateForm onCreate={create} path="/customers" label="Create Customer">
           <CustomerFields />
         </CreateForm>
       </Card>

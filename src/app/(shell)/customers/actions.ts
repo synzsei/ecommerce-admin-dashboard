@@ -1,7 +1,7 @@
 "use server";
 
 import { makeChange } from "@/app/make-change";
-import type { Outcome } from "@/app/outcome";
+import type { CreateOutcome, Outcome } from "@/app/outcome";
 import {
   changeCustomer,
   createCustomer,
@@ -32,8 +32,7 @@ async function changeCustomers(work: (actor: StaffMember) => Promise<void>): Pro
   return { ...outcome, link };
 }
 
-/** Also returns the id of the new Customer, for opening their page. */
-export async function create(input: CustomerInput): Promise<Outcome & { id?: string }> {
+export async function create(input: CustomerInput): Promise<CreateOutcome> {
   let id: string | undefined;
   const outcome = await changeCustomers(async (actor) => {
     id = await createCustomer(getDependencies(), actor, input);

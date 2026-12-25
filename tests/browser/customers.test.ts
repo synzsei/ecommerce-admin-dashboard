@@ -11,7 +11,7 @@ async function search(page: Page, text: string) {
   await page.getByRole("button", { name: "Show" }).click();
 }
 
-test("a Manager adds a Customer, finds them and changes them", async ({
+test("a Manager creates a Customer, finds them and changes them", async ({
   page,
   addStaff,
   addCustomer,
@@ -22,17 +22,17 @@ test("a Manager adds a Customer, finds them and changes them", async ({
   const email = `new-${existing.email}`;
   await arriveAs(page, await addStaff({ role: "manager" }));
   await openCustomers(page);
-  await page.getByRole("link", { name: "Add a Customer" }).click();
+  await page.getByRole("link", { name: "Create a Customer" }).click();
   await expect(heading(page)).toHaveText("A new Customer");
 
   await page.getByLabel("Name").fill(name);
   await page.getByLabel("Address").fill("2 Fern Way\nPortland");
-  await page.getByRole("button", { name: "Add Customer" }).click();
+  await page.getByRole("button", { name: "Create Customer" }).click();
   await expect(page.getByText("Enter an email address or a phone number.")).toBeFocused();
   // What was typed is still there.
   await expect(page.getByLabel("Name")).toHaveValue(name);
   await page.getByLabel("Email").fill(email);
-  await page.getByRole("button", { name: "Add Customer" }).click();
+  await page.getByRole("button", { name: "Create Customer" }).click();
 
   await expect(heading(page)).toHaveText(name);
   await expect(page).toHaveTitle(name);
@@ -60,7 +60,7 @@ test("an email address that is taken leads to the Customer who has it", async ({
   await page.goto("/customers/new");
   await page.getByLabel("Name").fill("Someone else");
   await page.getByLabel("Email").fill(first.email.toUpperCase());
-  await page.getByRole("button", { name: "Add Customer" }).click();
+  await page.getByRole("button", { name: "Create Customer" }).click();
   await expect(page.getByText(`${first.name} already has this email address.`)).toBeVisible();
   // The message has the focus, so the link is the next stop.
   await page.keyboard.press("Tab");
@@ -82,7 +82,7 @@ test("Support looks a Customer up without a way to change them", async ({
   const { name, email } = await addCustomer();
   await arriveAs(page, await addStaff({ role: "support" }));
   await openCustomers(page);
-  await expect(page.getByRole("link", { name: "Add a Customer" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Create a Customer" })).toHaveCount(0);
 
   await search(page, email);
   await page.getByRole("link", { name }).click();
