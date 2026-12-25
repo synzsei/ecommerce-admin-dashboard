@@ -8,6 +8,7 @@ import { buttonStyle } from "@/components/button";
 import { Card } from "@/components/card";
 import { DataTable } from "@/components/data-table";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { ProductImage } from "@/components/product-image";
 import { listCategoryChoices } from "@/operations/categories";
 import { getStore } from "@/operations/get-store";
 import { formatPriceRange } from "@/operations/money";
@@ -75,9 +76,10 @@ export default async function ProductsPage({ searchParams }: PageProps<"/product
               {
                 header: "Name",
                 sort: "name",
-                cell: ({ id, name }) => (
+                cell: ({ id, name, image }) => (
                   <span className="flex items-center gap-3">
                     {canChange && <SelectRow formId={archiveFormId} id={id} name={name} />}
+                    <ProductImage src={image} />
                     <Link href={`/products/${id}`} className="min-w-0 py-1 underline">
                       {name}
                     </Link>

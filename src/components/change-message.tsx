@@ -3,7 +3,15 @@
 import { useEffect, useRef } from "react";
 import { StatusDot } from "./status-dot";
 
-export type ChangeResult = { text: string; isProblem: boolean };
+export type ChangeResult = {
+  text: string;
+  isProblem: boolean;
+  /**
+   * Leaves the focus alone, for a change that takes so long that people go on with something else.
+   * Whoever shows it then has to tell screen readers in another way.
+   */
+  isQuiet?: boolean;
+};
 
 /**
  * Says how a change went. Takes the focus each time there is a new result, because the button that
@@ -15,7 +23,7 @@ export function ChangeMessage({ result }: { result: ChangeResult | undefined }) 
   useEffect(() => {
     if (result === announced.current) return;
     announced.current = result;
-    messageRef.current?.focus();
+    if (!result?.isQuiet) messageRef.current?.focus();
   }, [result]);
 
   if (!result) return null;

@@ -33,8 +33,8 @@ export function createImageStorage() {
       images.set(url, image);
       return { url };
     },
-    async remove(url) {
-      images.delete(url);
+    async remove(urls) {
+      for (const url of urls) images.delete(url);
     },
   } satisfies ImageStorage & Record<string, unknown>;
 }

@@ -200,8 +200,10 @@ test('nothing about a simple Product says "Variant"', async ({ page, addStaff, a
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(page.locator("body")).not.toContainText(/variant/i);
     await page.goto("/activity");
-    await expect(page.getByText(`Created the Product ${word} 01`)).toBeVisible();
-    await expect(page.locator("body")).not.toContainText(/variant/i);
+    // Other tests, which run side by side, fill the log with what they do to Variants.
+    const entries = page.getByRole("listitem").filter({ hasText: word });
+    await expect(entries.filter({ hasText: "Created the Product" })).toBeVisible();
+    await expect(entries.filter({ hasText: /variant/i })).toHaveCount(0);
   }
 });
 

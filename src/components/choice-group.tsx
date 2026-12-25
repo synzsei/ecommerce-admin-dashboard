@@ -6,6 +6,8 @@ type ChoiceGroupProps<Value extends string> = {
   label: string;
   /** For when a heading right above it already says the same. */
   isLabelHidden?: boolean;
+  /** What a form around it calls the choice. */
+  name?: string;
   /** In order. A sample stands before the label and is decoration. */
   choices: { value: Value; label: string; sample: React.ReactNode }[];
   value: Value;
@@ -16,11 +18,12 @@ type ChoiceGroupProps<Value extends string> = {
 export function ChoiceGroup<Value extends string>({
   label,
   isLabelHidden = false,
+  name,
   choices,
   value,
   onChange,
 }: ChoiceGroupProps<Value>) {
-  const name = useId();
+  const ownName = useId();
 
   return (
     <fieldset>
@@ -33,7 +36,7 @@ export function ChoiceGroup<Value extends string>({
           >
             <input
               type="radio"
-              name={name}
+              name={name ?? ownName}
               value={choice.value}
               checked={choice.value === value}
               onChange={() => onChange(choice.value)}
@@ -42,7 +45,7 @@ export function ChoiceGroup<Value extends string>({
             <span aria-hidden className="contents">
               {choice.sample}
             </span>
-            {choice.label}
+            <span className="min-w-0 wrap-anywhere">{choice.label}</span>
           </label>
         ))}
       </div>

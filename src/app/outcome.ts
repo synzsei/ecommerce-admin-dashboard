@@ -1,3 +1,5 @@
+import { unstable_rethrow } from "next/navigation";
+
 /** How a Server Action went: a problem to show, or nothing if it worked. */
 export type Outcome = { problem?: string };
 
@@ -9,5 +11,18 @@ export async function settle(action: Promise<Outcome>): Promise<Outcome> {
     return await action;
   } catch {
     return { problem: unexpectedProblem };
+  }
+}
+
+/**
+ * Whether this error of a Server Action only says that it leads to another page, as it does when
+ * the session has ended.
+ */
+export function isLeadingElsewhere(error: unknown) {
+  try {
+    unstable_rethrow(error);
+    return false;
+  } catch {
+    return true;
   }
 }

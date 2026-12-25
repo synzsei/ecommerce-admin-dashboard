@@ -9,22 +9,31 @@ import { ChangeMessage } from "@/components/change-message";
 import { Dialog, DialogClose } from "@/components/dialog";
 import { explainWhyVariantKept } from "@/operations/combinations";
 import type { Currency } from "@/operations/money";
-import type { Variant } from "@/operations/products";
-import type { VariantInput } from "@/operations/variants";
+import type { ProductImage, SkuAndPrices, Variant } from "@/operations/products";
 import { VariantFields } from "../product-fields";
 import { remove, saveVariant, setOnSale } from "./actions";
+import { VariantImageField } from "./variant-image-field";
 
 type VariantActionsProps = {
   productId: string;
-  variant: Pick<Variant, "id" | "name" | "isOnSale" | "isOrdered">;
+  variant: Pick<Variant, "id" | "name" | "imageId" | "isOnSale" | "isOrdered">;
   /** Its SKU and prices as someone would type them. */
-  saved: VariantInput;
+  saved: SkuAndPrices;
+  /** Those of the Product. */
+  images: ProductImage[];
   currency: Currency;
 };
 
 /** What can be done to a Variant in the table. */
-export function VariantActions({ productId, variant, saved, currency }: VariantActionsProps) {
+export function VariantActions({
+  productId,
+  variant,
+  saved,
+  images,
+  currency,
+}: VariantActionsProps) {
   const { id, name, isOnSale } = variant;
+  const imageId = variant.imageId ?? "";
   const { isPending, change, tell } = useChangeArea();
   const [isEditing, setIsEditing] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
@@ -43,7 +52,8 @@ export function VariantActions({ productId, variant, saved, currency }: VariantA
       >
         <EditForm
           what="Variant"
-          saved={saved}
+          // Only what there is a field for.
+          saved={images.length > 0 ? { ...saved, imageId } : saved}
           onSave={saveVariant.bind(null, productId, id)}
           onDone={() => {
             setIsEditing(false);
@@ -56,6 +66,7 @@ export function VariantActions({ productId, variant, saved, currency }: VariantA
           }
         >
           <VariantFields currency={currency} saved={saved} />
+          {images.length > 0 && <VariantImageField images={images} saved={imageId} />}
         </EditForm>
       </Dialog>
       <Button

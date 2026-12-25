@@ -3,8 +3,9 @@
 import { useRef } from "react";
 import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
-import { describeSizeProblem, IMAGE_MAX_MB, imageTypes } from "@/operations/image-input";
+import { IMAGE_MAX_MB, imageTypes } from "@/operations/image-input";
 import type { Outcome } from "./outcome";
+import { sendImage } from "./send-image";
 import { useChange } from "./use-change";
 
 type ImageFormProps = {
@@ -31,14 +32,7 @@ export function ImageForm(props: ImageFormProps) {
     // So that choosing the same file again counts as a change too.
     event.target.value = "";
     if (!file) return;
-    change(async () => {
-      // Before sending it, because the server cuts off anything much larger without a word.
-      const problem = describeSizeProblem(file.size);
-      if (problem) return { problem };
-      const form = new FormData();
-      form.set("image", file);
-      return onUpload(form);
-    }, `${subject} was changed.`);
+    change(() => sendImage(file, onUpload), `${subject} was changed.`);
   }
 
   return (

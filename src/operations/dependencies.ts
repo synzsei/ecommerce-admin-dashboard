@@ -9,7 +9,8 @@ export type EmailSender = {
 
 export type ImageStorage = {
   save(image: Image): Promise<{ url: string }>;
-  remove(url: string): Promise<void>;
+  /** Does not mind those that are gone already, so a removal that failed can be repeated. */
+  remove(urls: string[]): Promise<void>;
 };
 
 /** Everything a store operation reaches outside itself for. Tests pass stand-ins. */

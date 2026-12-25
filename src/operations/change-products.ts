@@ -15,6 +15,7 @@ import {
   optionValue,
   orderLine,
   product,
+  productImage,
   productOption,
   variant,
   variantValue,
@@ -26,7 +27,7 @@ import {
 
 export const MAX_SKU_LENGTH = 60;
 
-/** What belongs to a Variant, as typed into a form. */
+/** What every Variant has of its own, as typed into a form. */
 export const variantFields = {
   sku: tidyText.pipe(
     z
@@ -37,6 +38,22 @@ export const variantFields = {
   price: amountInput("a price"),
   compareAtPrice: optional(amountInput('a "compare at" price')),
 };
+
+export type SkuAndPrices = z.input<z.ZodObject<typeof variantFields>>;
+
+/** The images of a Product in order, so the main one first. */
+const readImages = (db: Transaction, productId: string) =>
+  db
+    .select({
+      id: productImage.id,
+      url: productImage.url,
+      description: productImage.description,
+    })
+    .from(productImage)
+    .where(eq(productImage.productId, productId))
+    .orderBy(asc(productImage.position));
+
+export type ProductImage = Awaited<ReturnType<typeof readImages>>[number];
 
 async function readOptions(db: Transaction, productId: string) {
   const rows = await db
@@ -58,7 +75,12 @@ async function readOptions(db: Transaction, productId: string) {
 }
 
 /** The Variants of a Product, in the order of its Options and their values. */
-async function readVariants(db: Transaction, productId: string, options: Option[]) {
+async function readVariants(
+  db: Transaction,
+  productId: string,
+  options: Option[],
+  images: ProductImage[],
+) {
   const rows = await db
     .select({
       id: variant.id,
@@ -66,6 +88,8 @@ async function readVariants(db: Transaction, productId: string, options: Option[
       price: variant.price,
       compareAtPrice: variant.compareAtPrice,
       isOnSale: variant.isOnSale,
+      /** The image of its own, if it has one. */
+      imageId: variant.imageId,
       /** Whether it ever was, in which case it cannot be removed. */
       isOrdered: exists(db.select().from(orderLine).where(eq(orderLine.variantId, variant.id)))
         .mapWith(Boolean)
@@ -84,7 +108,13 @@ async function readVariants(db: Transaction, productId: string, options: Option[
       const valueIds = options.map(
         (option) => option.values.find(({ id }) => values.includes(id))!.id,
       );
-      return { ...row, valueIds, name: nameCombination(options, valueIds) };
+      return {
+        ...row,
+        /** What to show for it: its own image, or else the Product's main one. */
+        image: images.find(({ id }) => id === row.imageId) ?? images[0] ?? null,
+        valueIds,
+        name: nameCombination(options, valueIds),
+      };
     })
     .toSorted((a, b) => placeOf(a) - placeOf(b));
 }
@@ -106,10 +136,13 @@ export async function readProduct(db: Transaction, id: string) {
     .innerJoin(category, eq(category.id, product.categoryId))
     .where(eq(product.id, id));
   if (!found) return null;
+  const images = await readImages(db, id);
   const options = await readOptions(db, id);
-  const variants = await readVariants(db, id, options);
+  const variants = await readVariants(db, id, options, images);
   return {
     ...found,
+    /** The first is the main one. */
+    images,
     /** Without any, its one Variant is not worth mentioning. */
     options,
     variants,
@@ -119,6 +152,13 @@ export async function readProduct(db: Transaction, id: string) {
 }
 
 export type Product = NonNullable<Awaited<ReturnType<typeof readProduct>>>;
+
+/** The image of a Product with this id. */
+export function findImage({ images }: Pick<Product, "images">, id: string) {
+  const found = images.find((image) => image.id === id);
+  if (!found) throw new RefusedError("This image no longer exists.");
+  return found;
+}
 
 /** Reads a Product that is about to change. Until then, nobody else can change or order it. */
 export async function lockProduct(tx: Transaction, id: string) {
@@ -130,17 +170,24 @@ export async function lockProduct(tx: Transaction, id: string) {
   return found;
 }
 
-/** Makes a change to the Products, and records everything that the work says it did. */
+/**
+ * Makes a change to the Products, and records everything that the work says it did. The files of
+ * images that are gone after it are for the work to pass to `removeFiles`.
+ */
 export async function changeProducts(
-  { db, clock }: Dependencies,
+  { db, clock, images }: Dependencies,
   actor: StaffMember,
-  work: (tx: Transaction) => Promise<Activity[]>,
+  work: (tx: Transaction, removeFiles: (urls: string[]) => void) => Promise<Activity[]>,
   { skuTaken = "Another Product already has this SKU." } = {},
 ) {
   requirePermission(actor, "products:manage");
   try {
     await db.transaction(async (tx) => {
-      for (const what of await work(tx)) await recordActivity({ db: tx, clock }, actor, what);
+      const files: string[] = [];
+      const done = await work(tx, (urls) => files.push(...urls));
+      for (const what of done) await recordActivity({ db: tx, clock }, actor, what);
+      // Last, for the reasons that replaceImage has, and because recording may refuse the change.
+      if (files.length > 0) await images.remove(files);
     });
   } catch (error) {
     throw explainConstraint(error, {

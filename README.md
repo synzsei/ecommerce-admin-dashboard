@@ -172,6 +172,10 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
   is Active, so whatever sells one has to check `isOnSale` as well as the Product Status.
   `change-products.ts` holds what these operations share with those on Products.
+- `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
+  main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the
+  one to show. An operation that makes images go away passes their addresses to the `removeFiles` that
+  `changeProducts` gives it, which removes the files once everything else has worked.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly. On phones, pages
@@ -204,7 +208,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   for the codes and limits wrong ones, so what this stores is in the plugin's format.
 - `src/operations/image-input.ts`: which images may be uploaded, for whatever they are of. An operation
   passes the file's content through `readImage`, then saves it with `replaceImage`, which also removes
-  the one before. `src/app/image-form.tsx` is the form for it.
+  the one before. `src/app/image-form.tsx` is the form for it. One that keeps several uses `keepImage`
+  instead, as `product-images.ts` does.
 - `src/app/api/auth`: the one HTTP endpoint, besides `src/app/images`, which only serves images kept in
   a folder. Signing in, codes included, and out goes through Better Auth here, rather
   than through Server Actions, so that its limit on repeated attempts applies. Anything else Better

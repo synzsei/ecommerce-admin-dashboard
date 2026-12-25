@@ -41,6 +41,7 @@ export default async function NewProductPage() {
         ) : (
           <CreateForm>
             <ProductFields currency={currency} categories={categories} />
+            <p className="text-muted-foreground">You can add images once it is created.</p>
           </CreateForm>
         )}
       </Card>

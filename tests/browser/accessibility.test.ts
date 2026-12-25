@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 import { contrast } from "../support/colors";
+import { png } from "../support/images";
 import { themePresets } from "@/operations/appearance";
 import { arriveAs, arriveAsOwner, pagePaths, signIn, test } from "../support/visitor";
 
@@ -138,7 +139,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
-    test("a Product with Options is accessible, also when editing a Variant", async ({
+    test("a Product with images and Options is accessible, also when editing them", async ({
       page,
       addStaff,
       addProductWithOptions,
@@ -147,7 +148,19 @@ for (const colorScheme of ["light", "dark"] as const) {
       await arriveAs(page, await addStaff());
       await page.goto(path);
       await expect(page.getByRole("table", { name: "Variants" })).toBeVisible();
+      const image = { mimeType: "image/png", buffer: Buffer.from(png) };
+      await page.getByLabel("Choose images").setInputFiles([
+        { name: "front.png", ...image },
+        { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Not an image") },
+        { name: "back.png", ...image },
+      ]);
+      await expect(page.getByText("Added 2 of 3 images.")).toBeVisible();
       await expectAccessible(page);
+
+      await page.getByRole("button", { name: "Describe Image 2" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectAccessible(page);
+      await page.keyboard.press("Escape");
 
       await page.getByRole("button", { name: "Edit M, Red" }).click();
       await expect(page.getByRole("dialog")).toBeVisible();

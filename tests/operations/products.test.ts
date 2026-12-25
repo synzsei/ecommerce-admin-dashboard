@@ -47,6 +47,7 @@ test("a Manager creates a Product as a Draft, which is listed and recorded", asy
       {
         id,
         name: "Oak side table",
+        image: null,
         sku: "OAK-1",
         variantCount: 1,
         category: "Furniture",

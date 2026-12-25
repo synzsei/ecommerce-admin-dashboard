@@ -10,6 +10,7 @@ import { Checkbox } from "@/components/checkbox";
 import { DataTable, Table } from "@/components/data-table";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { ProductImage } from "@/components/product-image";
 import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
 import { SelectField } from "@/components/select-field";
@@ -108,6 +109,15 @@ export default async function BuildingBlocksPage() {
             <Avatar name="Ada Park" image={null} size="large" />
             <StoreLogo logo={exampleLogo} />
             <StoreLogo logo={exampleLogo} size="large" />
+          </div>
+        </Card>
+        <Card title="Product images" className="sm:col-span-2">
+          <div className="flex items-end gap-4">
+            <ProductImage src={exampleLogo} description="A leaf" />
+            <ProductImage src={null} />
+            <span className="w-40">
+              <ProductImage src={null} size="large" />
+            </span>
           </div>
         </Card>
         <Card title="Inputs" className="sm:col-span-2">

@@ -120,8 +120,10 @@ test("a photo stays as it was when the old file cannot be removed", async ({ dep
     ...dependencies,
     images: {
       save: images.save,
-      remove: (url: string) =>
-        url === before.image ? Promise.reject(new Error("Not today.")) : images.remove(url),
+      remove: (urls: string[]) =>
+        urls.includes(before.image!)
+          ? Promise.reject(new Error("Not today."))
+          : images.remove(urls),
     },
   };
 
