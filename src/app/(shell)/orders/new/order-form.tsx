@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useChange } from "@/app/use-change";
 import { Button } from "@/components/button";
 import { BentoGrid, Card } from "@/components/card";
@@ -58,6 +58,8 @@ export function OrderForm({
   // Until it is typed, the address is that of whoever is chosen. One typed for someone does not go to
   // whoever is chosen instead, but one typed before anyone was chosen is for all of them.
   const [typed, setTyped] = useState<{ address: string; customerId?: string }>();
+  /** Made up when it is first placed, and kept for every other try. */
+  const draftId = useRef<string>(undefined);
   const { currency, taxRate } = terms;
   const isForAnyone = typed?.customerId === undefined && Boolean(typed?.address.trim());
   const address =
@@ -75,9 +77,11 @@ export function OrderForm({
 
   function submit() {
     let number: number | undefined;
+    const id = (draftId.current ??= crypto.randomUUID());
     change(
       async () => {
         const outcome = await place({
+          draftId: id,
           customerId: customer?.id ?? "",
           lines: lines.map(({ variant, quantity }) => ({ variantId: variant.id, quantity })),
           address,

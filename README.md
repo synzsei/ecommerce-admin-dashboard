@@ -183,7 +183,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   tax and shipping fee, and its Order Lines their name, SKU and price, so read them from there
   and never from the Product or the settings. `addUpOrder` in `order-totals.ts` works out what it comes
   to, and the page uses it too, to show that beforehand, with the tax rate, fee and currency from
-  `getOrderTerms`.
+  `getOrderTerms`. Whatever may try again after a lost answer sends the same `draftId` each time, so that
+  the Order is placed only once.
 - `src/operations/store-days.ts`: filters by day, which begin and end with the day in the Store's time zone.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the

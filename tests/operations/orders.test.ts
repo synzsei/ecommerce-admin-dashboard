@@ -52,6 +52,8 @@ async function sell(
   return { productId, id };
 }
 
+const cleo = { name: "Cleo Lund", email: "cleo@example.com", phone: "", address: "" };
+
 const addBo = (dependencies: Dependencies, actor: StaffMember) =>
   createCustomer(dependencies, actor, {
     name: "Bo Reyes",
@@ -408,6 +410,48 @@ test("an Order is refused if it no longer comes to what was quoted", async ({ de
   await expect(place(120_00, "EUR")).rejects.toThrow("The total is now $120.00 instead of €120.00");
   expect((await listOrders(dependencies, ada)).total).toBe(0);
   await place(120_00);
+});
+
+test("an Order that is placed again from the same draft is still only one", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const customerId = await addBo(dependencies, ada);
+  const table = await sell(dependencies, ada, { name: "Oak table", stock: 2 });
+  const input = {
+    draftId: "6f1c1d2e-7d8a-4a63-9a41-0f1d5b8a2c11",
+    customerId,
+    lines: [{ variantId: table.id, quantity: "2" }],
+    address: "2 Oak Lane",
+    shippingFee: "5",
+    quoted: { total: 25_00, currency: "USD" as const },
+  };
+
+  // Nothing is left in stock after the first, which does not matter to the others.
+  const place = () => createOrder(dependencies, ada, input);
+  expect(await Promise.all([place(), place(), place()])).toEqual([1001, 1001, 1001]);
+  await changeProduct(dependencies, ada, table.productId, { price: "99" });
+  expect(await place()).toBe(1001);
+  expect((await listOrders(dependencies, ada)).total).toBe(1);
+  expect(await readStock(dependencies, ada, table.id)).toBe(0);
+
+  await recordMovement(dependencies, ada, table.id, { kind: "restock", quantity: "5" });
+  const unquoted = { ...input, quoted: undefined };
+  for (const change of [
+    { lines: [{ variantId: table.id, quantity: "1" }] },
+    { address: "" },
+    { shippingFee: "6" },
+    { customerId: await createCustomer(dependencies, ada, cleo) },
+  ]) {
+    const again = createOrder(dependencies, ada, { ...unquoted, ...change });
+    await expect(again).rejects.toThrow(
+      "This was already placed as Order #1001, without your latest changes.",
+    );
+    await expect(again).rejects.toMatchObject({ number: 1001 });
+  }
+  const another = { ...unquoted, draftId: "0b0f6f0e-52a5-4d5b-8a43-3b8b6d1f7e22" };
+  expect(await createOrder(dependencies, ada, another)).not.toBe(1001);
+  expect((await listOrders(dependencies, ada)).total).toBe(2);
 });
 
 test("an Order stays as it was when Products, Variants, settings and its Customer change", async ({

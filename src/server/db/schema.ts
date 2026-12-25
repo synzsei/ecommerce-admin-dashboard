@@ -366,6 +366,8 @@ export const order = pgTable(
     taxRate: integer().notNull(),
     tax: cents().notNull(),
     shippingFee: cents().notNull(),
+    /** Which draft it was placed from, if that has an id, so that it is only placed once. */
+    draftId: text().unique(),
   },
   (table) => [index().on(table.customerId), index().on(table.placedAt)],
 );

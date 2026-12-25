@@ -9,7 +9,7 @@ import { findStock, lockToOrder } from "./inventory";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
 import { amountInput, currencies, formatMoney, MAX_CENTS } from "./money";
 import { fulfillmentStatuses, paymentStatuses } from "./order-status";
-import { addUpGoods, addUpOrder } from "./order-totals";
+import { addUpGoods, addUpOrder, formatOrderNumber } from "./order-totals";
 import { requirePermission } from "./permissions";
 import { formatCount, quantityInput } from "./quantity";
 import { RefusedError } from "./refused-error";
@@ -27,6 +27,11 @@ import {
 } from "@/server/db/schema";
 
 const orderInput = z.object({
+  /**
+   * The same each time that one draft is placed, which is tried again when the answer to an earlier
+   * attempt got lost. If that did place the Order, there is no second one.
+   */
+  draftId: z.uuid().optional(),
   customerId: z.string().min(1, "Choose a Customer."),
   lines: z
     .array(z.object({ variantId: z.string(), quantity: quantityInput }))
@@ -139,6 +144,40 @@ function explainShortage({ name, stock }: { name: string; stock: number }) {
   return `There ${stock === 1 ? "is" : "are"} only ${formatCount(stock)} of ${name} in stock.`;
 }
 
+/** Refused because the draft was placed before it was changed. Says as what, so a page can lead there. */
+export class AlreadyPlacedError extends RefusedError {
+  constructor(readonly number: number) {
+    const placed = formatOrderNumber(number);
+    super(`This was already placed as Order ${placed}, without your latest changes.`);
+    this.name = "AlreadyPlacedError";
+  }
+}
+
+/** The number of the Order that this draft was already placed as, if it was. */
+async function findPlaced(tx: Transaction, draftId: string, wanted: z.output<typeof orderInput>) {
+  // Another attempt may be placing it right now, so this waits until that is done.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${draftId}, 0))`);
+  const [placed] = await tx.select().from(order).where(eq(order.draftId, draftId));
+  if (!placed) return undefined;
+  const { number, customerId, address, shippingFee } = placed;
+  const lines = await tx
+    .select({ variantId: orderLine.variantId, quantity: orderLine.quantity })
+    .from(orderLine)
+    .where(eq(orderLine.orderNumber, number));
+  const isSame =
+    wanted.customerId === customerId &&
+    (wanted.address === undefined || wanted.address === address) &&
+    (wanted.shippingFee === undefined || wanted.shippingFee === shippingFee) &&
+    wanted.lines.length === lines.length &&
+    lines.every((line) =>
+      wanted.lines.some(
+        ({ variantId, quantity }) => variantId === line.variantId && quantity === line.quantity,
+      ),
+    );
+  if (!isSame) throw new AlreadyPlacedError(number);
+  return number;
+}
+
 /**
  * Places an Order, and takes what it has out of stock. Returns its number. Every Order is created
  * here, wherever it comes from (ADR 0004).
@@ -149,8 +188,13 @@ export async function createOrder(
   input: OrderInput,
 ) {
   requirePermission(actor, "orders:create");
-  const { customerId, lines: wanted, quoted, ...chosen } = orderInput.parse(input);
+  const parsed = orderInput.parse(input);
+  const { draftId, customerId, lines: wanted, quoted, ...chosen } = parsed;
   return db.transaction(async (tx) => {
+    // Before anything is checked, because the Order itself may be why there is no more in stock.
+    const earlier = draftId && (await findPlaced(tx, draftId, parsed));
+    if (earlier) return earlier;
+
     // Locked, so that the currency cannot change until there is an Order to keep it from that.
     const [terms] = await selectTerms(tx).for("share");
     const [orderedBy] = await tx
@@ -183,7 +227,7 @@ export async function createOrder(
     // As late as possible, because a number stays unused if the Order is refused after this.
     const [placed] = await tx
       .insert(order)
-      .values({ customerId, placedAt: at, ...by, address, taxRate, tax, shippingFee })
+      .values({ customerId, placedAt: at, ...by, address, taxRate, tax, shippingFee, draftId })
       .returning({ number: order.number });
     const { number } = placed!;
     await tx.insert(orderLine).values(

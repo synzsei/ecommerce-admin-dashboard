@@ -189,6 +189,43 @@ test("nothing of the Order is lost while the page is slow to follow", async ({
   await expect(card(page, "Customer")).toContainText("2 Oak Lane");
 });
 
+test("an Order whose answer got lost is not placed twice", async ({
+  page,
+  addStaff,
+  addProducts,
+  addCustomer,
+  findVariants,
+  stockUp,
+}) => {
+  const word = await addProducts(1);
+  await stockUp((await findVariants(word))[0]!.id, 5);
+  const customer = await addCustomer();
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/orders/new?customer=${customer.id}&variants=${word}`);
+  await page.getByRole("button", { name: `Add ${word} 01` }).click();
+  // The first attempt arrives, but what came of it does not.
+  let isLost = false;
+  await page.route(/orders\/new/, async (route) => {
+    if (isLost || route.request().method() !== "POST") return route.continue();
+    isLost = true;
+    await route.fetch();
+    await route.abort();
+  });
+  await page.getByRole("button", { name: "Place Order" }).click();
+  await expect(page.getByText("That did not work. Try again.")).toBeVisible();
+
+  await page.getByLabel(`Quantity of ${word} 01`).fill("2");
+  await page.getByRole("button", { name: "Place Order" }).click();
+  await expect(page.getByText("This was already placed as Order #")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open Order #" })).toBeVisible();
+
+  await page.getByLabel(`Quantity of ${word} 01`).fill("1");
+  await page.getByRole("button", { name: "Place Order" }).click();
+  await expect(heading(page)).toHaveText(/^Order #/);
+  await page.goto(`/customers/${customer.id}`);
+  await expect(page.getByRole("status").filter({ hasText: "1 Order, sorted" })).toBeVisible();
+});
+
 test("an Order whose price has changed since is not placed before that is seen", async ({
   page,
   db,

@@ -9,7 +9,9 @@ import {
   type Customer,
   type CustomerInput,
 } from "@/operations/customers";
+import { formatOrderNumber } from "@/operations/order-totals";
 import {
+  AlreadyPlacedError,
   createOrder,
   getSellable,
   type OrderInput,
@@ -26,13 +28,17 @@ export type PlaceOutcome = Outcome & {
 };
 
 export async function place(input: OrderInput): Promise<PlaceOutcome> {
-  const done: Pick<PlaceOutcome, "number" | "sellable"> = {};
+  const done: Pick<PlaceOutcome, "number" | "sellable" | "link"> = {};
   // The page is refreshed after a refusal too, because the Store Settings may have changed.
   const outcome = await makeChange(async (actor) => {
     const dependencies = getDependencies();
     try {
       done.number = await createOrder(dependencies, actor, input);
     } catch (error) {
+      if (error instanceof AlreadyPlacedError) {
+        const { number } = error;
+        done.link = { href: `/orders/${number}`, label: `Open Order ${formatOrderNumber(number)}` };
+      }
       if (error instanceof RefusedError) {
         const ids = input.lines.map(({ variantId }) => variantId);
         done.sellable = await getSellable(dependencies, actor, ids);
