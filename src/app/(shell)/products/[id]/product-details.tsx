@@ -1,3 +1,4 @@
+import { DetailList } from "@/components/detail-list";
 import { formatMoney, type Currency } from "@/operations/money";
 import type { Product } from "@/operations/products";
 
@@ -20,14 +21,5 @@ export function ProductDetails({ product, currency }: { product: Product; curren
       : [{ term: '"Compare at" price', value: formatMoney(compareAtPrice, currency) }]),
   ];
 
-  return (
-    <dl className="flex flex-col gap-4">
-      {details.map(({ term, value }) => (
-        <div key={term}>
-          <dt className="text-muted-foreground">{term}</dt>
-          <dd className="font-medium whitespace-pre-line wrap-anywhere">{value}</dd>
-        </div>
-      ))}
-    </dl>
-  );
+  return <DetailList details={details} />;
 }

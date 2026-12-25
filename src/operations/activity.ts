@@ -11,7 +11,7 @@ import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
 import type { Transaction } from "@/server/db/database";
-import { activity, staffMember } from "@/server/db/schema";
+import { activity, customer, staffMember } from "@/server/db/schema";
 
 /** The Store Settings that are typed or chosen, as entries call them. */
 const settingNames = {
@@ -38,6 +38,16 @@ const productDetailNames = {
   lowStockThreshold: "low-stock threshold",
 };
 type ProductDetail = keyof typeof productDetailNames;
+
+/** What can change about a Customer, as entries call it. */
+const customerDetailNames = {
+  name: "name",
+  email: "email address",
+  phone: "phone number",
+  address: "address",
+};
+type CustomerDetail = keyof typeof customerDetailNames;
+export const customerDetails = Object.keys(customerDetailNames) as CustomerDetail[];
 
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
@@ -108,7 +118,10 @@ export type Activity =
       reason: "restock" | "correction" | "damage";
       /** Below 0 for what went. */
       quantity: number;
-    };
+    }
+  | { kind: "customer-created"; customerId: string }
+  /** Without what it was or became, which would stay here once the Customer is Anonymized. */
+  | { kind: "customer-changed"; customerId: string; detail: CustomerDetail };
 
 const list = new Intl.ListFormat("en");
 
@@ -132,7 +145,7 @@ function describeMovement({ name, reason, quantity }: Extract<Activity, { kind: 
   }
 }
 
-/** What happened, in words. The person is the Staff Member it happened to, if there is one. */
+/** What happened, in words. The person is the Staff Member or Customer it is about, if any. */
 function describe(what: Activity, person: string | null) {
   switch (what.kind) {
     case "role-changed":
@@ -216,6 +229,10 @@ function describe(what: Activity, person: string | null) {
       return `Removed the image of its own from ${what.name}`;
     case "stock-moved":
       return describeMovement(what);
+    case "customer-created":
+      return `Created the Customer ${person}`;
+    case "customer-changed":
+      return `Changed the ${customerDetailNames[what.detail]} of ${person}`;
   }
 }
 
@@ -279,11 +296,12 @@ export async function listActivity(
       at: activity.at,
       by: staffMember.name,
       what: activity.what,
-      person: person.name,
+      person: sql<string | null>`coalesce(${person.name}, ${customer.name})`,
     })
     .from(activity)
     .innerJoin(staffMember, eq(staffMember.id, activity.staffMemberId))
     .leftJoin(person, eq(person.id, sql`${activity.what} ->> 'staffMemberId'`))
+    .leftJoin(customer, eq(customer.id, sql`${activity.what} ->> 'customerId'`))
     .where(
       and(
         staffMemberId ? eq(activity.staffMemberId, staffMemberId) : undefined,

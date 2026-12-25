@@ -1,7 +1,11 @@
 import { unstable_rethrow } from "next/navigation";
 
 /** How a Server Action went: a problem to show, or nothing if it worked. */
-export type Outcome = { problem?: string };
+export type Outcome = {
+  problem?: string;
+  /** The page of whatever is in the way, if there is one. */
+  link?: { href: string; label: string };
+};
 
 export const unexpectedProblem = "That did not work. Try again.";
 

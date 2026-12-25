@@ -11,9 +11,9 @@ export function useChange() {
 
   function change(work: () => Promise<Outcome>, done: string, onDone?: () => void) {
     startTransition(async () => {
-      const { problem } = await settle(work());
+      const { problem, link } = await settle(work());
       startTransition(() => {
-        setResult({ text: problem ?? done, isProblem: Boolean(problem) });
+        setResult({ text: problem ?? done, isProblem: Boolean(problem), link });
         if (!problem) onDone?.();
       });
     });
