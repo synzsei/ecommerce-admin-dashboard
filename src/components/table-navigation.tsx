@@ -104,10 +104,15 @@ export type TableFilter<Name extends string = string> = {
   /** What it is called in the link, and in the input of the operation that lists the rows. */
   name: Name;
   label: string;
-  /** What to call not filtering, such as "Any number". */
-  any: string;
-  options: { value: string; label: string }[];
-};
+} & (
+  | {
+      /** What to call not filtering, such as "Any number". */
+      any: string;
+      options: { value: string; label: string }[];
+    }
+  /** A day such as 2026-03-10, of which there are too many to choose from a list. */
+  | { isDay: true }
+);
 
 type TableFormProps = {
   /** Tells it apart from other searches on the page. */
@@ -184,24 +189,39 @@ export function TableForm({ label, path, link, searchLabel, filters }: TableForm
           />
         </div>
       )}
-      {filters.map(({ name, label, any, options }) => (
-        <div key={name} className="min-w-0 sm:flex-1 sm:basis-44">
-          <SelectField
-            label={label}
-            name={name}
-            value={values[name] ?? ""}
-            onChange={(event) => choose(name, event.target.value)}
-          >
-            <option value="">{any}</option>
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </SelectField>
+      {filters.map((filter) => (
+        <div key={filter.name} className="min-w-0 sm:flex-1 sm:basis-44">
+          <FilterField
+            filter={filter}
+            value={values[filter.name] ?? ""}
+            onChoose={(value) => choose(filter.name, value)}
+          />
         </div>
       ))}
       <Button type="submit">Show</Button>
     </form>
+  );
+}
+
+type FilterFieldProps = { filter: TableFilter; value: string; onChoose: (value: string) => void };
+
+function FilterField({ filter, value, onChoose }: FilterFieldProps) {
+  const { name, label } = filter;
+  const field = {
+    label,
+    name,
+    value,
+    onChange: (event: { target: { value: string } }) => onChoose(event.target.value),
+  };
+  if ("isDay" in filter) return <TextField type="date" {...field} />;
+  return (
+    <SelectField {...field}>
+      <option value="">{filter.any}</option>
+      {filter.options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
+        </option>
+      ))}
+    </SelectField>
   );
 }

@@ -14,6 +14,11 @@ import { linesOfText, optional, tidyText } from "./text-input";
 import type { Transaction } from "@/server/db/database";
 import { customer } from "@/server/db/schema";
 
+/** Also for where an Order goes. */
+export const addressInput = optional(
+  linesOfText.pipe(z.string().max(500, "Use at most 500 characters for the address.")),
+);
+
 /** As typed into a form. */
 const customerInput = z.object({
   name: tidyText.pipe(
@@ -25,9 +30,7 @@ const customerInput = z.object({
   phone: optional(
     phoneInput.pipe(z.string().max(40, "Use at most 40 characters for the phone number.")),
   ),
-  address: optional(
-    linesOfText.pipe(z.string().max(500, "Use at most 500 characters for the address.")),
-  ),
+  address: addressInput,
 });
 
 export type CustomerInput = z.input<typeof customerInput>;

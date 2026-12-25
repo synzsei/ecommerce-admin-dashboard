@@ -12,6 +12,7 @@ import { TextField } from "@/components/text-field";
 import { getStore } from "@/operations/get-store";
 import { getStock, listMovements, movementViewInput } from "@/operations/inventory";
 import { movementReasonNames, movementReasons } from "@/operations/movement-reasons";
+import { formatOrderNumber } from "@/operations/order-totals";
 import { isAllowed } from "@/operations/permissions";
 import { formatCount, formatDifference } from "@/operations/quantity";
 import { formatMoment } from "@/operations/time-zone";
@@ -116,7 +117,20 @@ export default async function VariantStockPage({
                 ),
               },
               { header: "Reason", cell: ({ reason }) => movementReasonNames[reason] },
-              { header: "Cause", cell: ({ by }) => `Recorded by ${by}` },
+              {
+                header: "Cause",
+                cell: ({ by, orderNumber }) =>
+                  orderNumber === null ? (
+                    `Recorded by ${by}`
+                  ) : (
+                    <span>
+                      <Link href={`/orders/${orderNumber}`} className="inline-block py-1 underline">
+                        Order {formatOrderNumber(orderNumber)}
+                      </Link>
+                      , created by {by}
+                    </span>
+                  ),
+              },
               {
                 header: "Quantity",
                 kind: "number",

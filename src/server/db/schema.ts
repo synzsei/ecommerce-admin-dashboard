@@ -19,6 +19,7 @@ import type { Activity } from "../../operations/activity";
 import { cornerRadii, initialAppearance, modes, themePresets } from "../../operations/appearance";
 import type { Currency } from "../../operations/money";
 import { movementReasons } from "../../operations/movement-reasons";
+import { fulfillmentStatuses, paymentStatuses } from "../../operations/order-status";
 import { productStatuses } from "../../operations/product-status";
 import { roles } from "../../operations/roles";
 
@@ -322,35 +323,6 @@ export const variantValue = pgTable(
   ],
 );
 
-export const movementReason = pgEnum("movement_reason", movementReasons);
-
-/**
- * The Stock Movements, of which the sum is a Variant's stock (ADR 0003). A trigger, which only its
- * migration shows, makes the database refuse to change one, or to delete it before its Variant.
- */
-export const stockMovement = pgTable(
-  "stock_movement",
-  {
-    /** Those of one Variant are in the order they were made. */
-    id: integer().primaryKey().generatedAlwaysAsIdentity(),
-    variantId: text()
-      .notNull()
-      .references(() => variant.id, { onDelete: "cascade" }),
-    /** How many came in, or below 0, how many went. */
-    quantity: integer().notNull(),
-    reason: movementReason().notNull(),
-    at: moment().notNull(),
-    /** The cause: who recorded it. */
-    staffMemberId: text()
-      .notNull()
-      .references(() => staffMember.id),
-  },
-  (table) => [
-    index().on(table.variantId, table.id),
-    check("stock_movement_moves_something", sql`${table.quantity} <> 0`),
-  ],
-);
-
 /** Who buys from the Store. Never signs in, so nothing here leads to a Staff Member. */
 export const customer = pgTable(
   "customer",
@@ -369,16 +341,95 @@ export const customer = pgTable(
   ],
 );
 
-/** Only what Products need to know of an Order. Nothing adds one yet. */
+export const paymentStatus = pgEnum("payment_status", paymentStatuses);
+export const fulfillmentStatus = pgEnum("fulfillment_status", fulfillmentStatuses);
+
+/** Keeps what it was worked out with, so that later changes to Store Settings leave it alone. */
+export const order = pgTable(
+  "order",
+  {
+    /** Goes up by itself, and one that was given out is never given out again. */
+    number: integer().primaryKey().generatedAlwaysAsIdentity({ startWith: 1001 }),
+    customerId: text()
+      .notNull()
+      .references(() => customer.id),
+    placedAt: moment().notNull(),
+    /** Who created it. */
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id),
+    /** Where it goes, which is not always where the Customer lives. */
+    address: text(),
+    paymentStatus: paymentStatus().notNull().default("unpaid"),
+    fulfillmentStatus: fulfillmentStatus().notNull().default("unfulfilled"),
+    /** In thousandths of a percent, as in the Store. */
+    taxRate: integer().notNull(),
+    tax: cents().notNull(),
+    shippingFee: cents().notNull(),
+    /** Which draft it was placed from, if that has an id, so that it is only placed once. */
+    draftId: text().unique(),
+  },
+  (table) => [index().on(table.customerId), index().on(table.placedAt)],
+);
+
+/** What was ordered of a Variant, which is why that can never be deleted. */
 export const orderLine = pgTable(
   "order_line",
   {
     id: text().primaryKey(),
+    orderNumber: integer()
+      .notNull()
+      .references(() => order.number),
+    /** Its place among the others, from 0. */
+    position: integer().notNull(),
     variantId: text()
       .notNull()
       .references(() => variant.id),
+    /** As they were when the Order was placed. The name is in full, such as "T-shirt, M, Blue". */
+    name: text().notNull(),
+    sku: text().notNull(),
+    price: cents().notNull(),
+    quantity: integer().notNull(),
   },
-  (table) => [index().on(table.variantId)],
+  (table) => [
+    index().on(table.variantId),
+    unique("order_line_one_per_variant").on(table.orderNumber, table.variantId),
+    check("order_line_orders_something", sql`${table.quantity} > 0`),
+  ],
+);
+
+export const movementReason = pgEnum("movement_reason", movementReasons);
+
+/**
+ * The Stock Movements, of which the sum is a Variant's stock (ADR 0003). A trigger, which only its
+ * migration shows, makes the database refuse to change one, or to delete it before its Variant.
+ */
+export const stockMovement = pgTable(
+  "stock_movement",
+  {
+    /** Those of one Variant are in the order they were made. */
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    variantId: text()
+      .notNull()
+      .references(() => variant.id, { onDelete: "cascade" }),
+    /** How many came in, or below 0, how many went. */
+    quantity: integer().notNull(),
+    reason: movementReason().notNull(),
+    at: moment().notNull(),
+    /** The cause: who recorded it, and the Order that it was for, if any. */
+    staffMemberId: text()
+      .notNull()
+      .references(() => staffMember.id),
+    orderNumber: integer().references(() => order.number),
+  },
+  (table) => [
+    index().on(table.variantId, table.id),
+    check("stock_movement_moves_something", sql`${table.quantity} <> 0`),
+    check(
+      "stock_movement_has_its_order",
+      sql`(${table.reason} in ('order', 'cancellation')) = (${table.orderNumber} is not null)`,
+    ),
+  ],
 );
 
 /**

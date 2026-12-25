@@ -4,8 +4,10 @@ import { decimalInput } from "./decimal-input";
 import type { Dependencies } from "./dependencies";
 import { amountInput, currencies, formatMoney } from "./money";
 import { readImage, type Image } from "./image-input";
+import { writeTaxRate } from "./tax-rate";
 import { requirePermission } from "./permissions";
 import { phoneInput } from "./phone-input";
+import { RefusedError } from "./refused-error";
 import { replaceImage } from "./replace-image";
 import type { StaffMember } from "./staff-member";
 import { emailInput } from "./staff-member-input";
@@ -13,7 +15,7 @@ import { storeNameInput } from "./store-name-input";
 import { linesOfText, optional } from "./text-input";
 import { describeTimeZone, timeZones } from "./time-zone";
 import type { Database, Transaction } from "@/server/db/database";
-import { store } from "@/server/db/schema";
+import { order, store } from "@/server/db/schema";
 
 /** Also for a Variant's own. */
 export const thresholdInput = decimalInput({
@@ -74,11 +76,14 @@ export type StoreSettings = Awaited<ReturnType<typeof readSettings>>;
 /** How the Store works, for whoever may change it. Everyone may see the part that getStore reads. */
 export async function getStoreSettings({ db }: Dependencies, actor: StaffMember) {
   requirePermission(actor, "settings:manage");
-  return readSettings(db);
+  return { ...(await readSettings(db)), isCurrencyLocked: await hasOrders(db) };
 }
 
-/** A tax rate as it is typed, such as "8.25". */
-export const writeTaxRate = (taxRate: number) => String(taxRate / 1000);
+/** Whether there is any Order, whose amounts would mean something else in another currency. */
+async function hasOrders(db: Database | Transaction) {
+  const found = await db.select({ number: order.number }).from(order).limit(1);
+  return found.length > 0;
+}
 
 /** For the Activity Log. */
 function describe(saved: StoreSettings): Record<Setting, string | null> {
@@ -112,6 +117,12 @@ export async function changeStoreSettings(
     const after = { ...before, ...changes };
     const changed = settings.filter((setting) => after[setting] !== before[setting]);
     if (changed.length === 0) return;
+    // Whoever places an Order locks the Store too, so none can come in between.
+    if (changed.includes("currency") && (await hasOrders(tx))) {
+      throw new RefusedError(
+        `The currency can no longer change, because there are Orders in ${before.currency}.`,
+      );
+    }
 
     await tx.update(store).set(changes);
     const [from, to] = [describe(before), describe(after)];

@@ -7,6 +7,8 @@ import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { connectToDatabase } from "@/server/db/database";
+import { store } from "@/server/db/schema";
 import { owner, latecomer } from "./people";
 import { assertPostgresVersion, createDatabase } from "./postgres";
 import { testSecret } from "./secret";
@@ -38,9 +40,17 @@ async function setUpStore(storeName: string, person: typeof owner) {
   if (code !== 0) throw new Error(`The setup script failed with code ${code}.`);
 }
 
+/** So that Orders have some tax. No test may change it, because all of them share the Store. */
+async function setTaxRate() {
+  const db = connectToDatabase(database.url);
+  await db.update(store).set({ taxRate: 8250 });
+  await db.$client.end();
+}
+
 try {
   await setUpStore("Fernway", owner);
   await setUpStore("Not Fernway", latecomer);
+  await setTaxRate();
 
   const server = run("node_modules/.bin/next", ["start"]);
   for (const signal of ["SIGTERM", "SIGINT"] as const) {

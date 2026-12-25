@@ -32,6 +32,7 @@ test("every setting has a default before anyone opens Store Settings", async ({ 
     shippingFee: 0,
     lowStockThreshold: 5,
     salesTarget: 10_000_00,
+    isCurrencyLocked: false,
   });
 });
 
@@ -81,6 +82,7 @@ test("settings are changed as they are typed, and amounts are held as whole cent
     shippingFee: 490,
     lowStockThreshold: 12,
     salesTarget: 2_500_000_029,
+    isCurrencyLocked: false,
   });
 });
 

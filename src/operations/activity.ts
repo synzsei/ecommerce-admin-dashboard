@@ -1,15 +1,17 @@
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { presetNames, radiusNames, type DefaultAppearance } from "./appearance";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
+import { formatOrderNumber } from "./order-totals";
 import { requirePermission } from "./permissions";
 import { productStatusNames, type ProductStatus } from "./product-status";
 import { formatCount, formatDifference } from "./quantity";
 import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
+import { dayInput, isWithinDays } from "./store-days";
 import type { Transaction } from "@/server/db/database";
 import { activity, customer, staffMember } from "@/server/db/schema";
 
@@ -121,7 +123,8 @@ export type Activity =
     }
   | { kind: "customer-created"; customerId: string }
   /** Without what it was or became, which would stay here once the Customer is Anonymized. */
-  | { kind: "customer-changed"; customerId: string; detail: CustomerDetail };
+  | { kind: "customer-changed"; customerId: string; detail: CustomerDetail }
+  | { kind: "order-created"; number: number; customerId: string };
 
 const list = new Intl.ListFormat("en");
 
@@ -233,6 +236,8 @@ function describe(what: Activity, person: string | null) {
       return `Created the Customer ${person}`;
     case "customer-changed":
       return `Changed the ${customerDetailNames[what.detail]} of the Customer ${person}`;
+    case "order-created":
+      return `Created Order ${formatOrderNumber(what.number)} for ${person}`;
   }
 }
 
@@ -262,9 +267,6 @@ export async function recordActivity(
 
 const ENTRIES_PER_PAGE = 25;
 
-/** A day such as 2026-03-10. Postgres knows no year 0. */
-const dayInput = z.iso.date().refine((day) => day >= "0001");
-
 export const activityFilterInput = z.object({
   /** Who made the change. */
   staffMemberId: z.string().min(1).optional(),
@@ -275,10 +277,6 @@ export const activityFilterInput = z.object({
 });
 
 export type ActivityFilter = z.infer<typeof activityFilterInput>;
-
-/** The moment a day of the Store begins, or one that many days later. */
-const startOf = (timeZone: string, day: string, daysLater = 0) =>
-  sql`(${day}::date + ${daysLater}::int)::timestamp at time zone ${timeZone}`;
 
 /** What Staff Members changed, the latest first. */
 export async function listActivity(
@@ -305,8 +303,7 @@ export async function listActivity(
     .where(
       and(
         staffMemberId ? eq(activity.staffMemberId, staffMemberId) : undefined,
-        from ? gte(activity.at, startOf(timeZone, from)) : undefined,
-        to ? lt(activity.at, startOf(timeZone, to, 1)) : undefined,
+        isWithinDays(activity.at, timeZone, { from, to }),
       ),
     )
     .orderBy(desc(activity.at), desc(activity.id))

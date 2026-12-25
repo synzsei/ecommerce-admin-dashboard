@@ -5,6 +5,7 @@ import {
   ContactRound,
   LayoutGrid,
   Package,
+  ReceiptText,
   ScrollText,
   Settings,
   Tags,
@@ -29,6 +30,7 @@ export type RailPage = { href: string; label: string; icon: LucideIcon; permissi
  */
 const pages: RailPage[] = [
   { href: "/", label: "Dashboard", icon: LayoutGrid },
+  { href: "/orders", label: "Orders", icon: ReceiptText, permission: "orders:view" },
   { href: "/products", label: "Products", icon: Package, permission: "products:view" },
   { href: "/inventory", label: "Inventory", icon: Boxes, permission: "inventory:view" },
   { href: "/categories", label: "Categories", icon: Tags, permission: "products:view" },

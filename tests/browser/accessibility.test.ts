@@ -207,6 +207,40 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("putting an Order together is accessible, and so is the Order", async ({
+      page,
+      addStaff,
+      addProducts,
+      addCustomer,
+      findVariants,
+      stockUp,
+    }) => {
+      const word = await addProducts(1);
+      const [{ id } = { id: "" }] = await findVariants(word);
+      await stockUp(id, 2);
+      const customer = await addCustomer();
+      await arriveAs(page, await addStaff({ role: "manager" }));
+      await page.goto(`/orders/new?variants=${word}`);
+      await page.getByRole("button", { name: "Create a new Customer" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectAccessible(page);
+
+      await page.goto(`/orders/new?customer=${customer.id}&variants=${word}`);
+      await page.getByRole("button", { name: `Add ${word} 01` }).click();
+      await page.getByLabel(`Quantity of ${word} 01`).fill("3");
+      await page.getByRole("button", { name: "Place Order" }).click();
+      await expect(page.getByText(`There are only 2 of ${word} 01 in stock.`)).toBeFocused();
+      await expectAccessible(page);
+
+      await page.getByLabel(`Quantity of ${word} 01`).fill("2");
+      await page.getByRole("button", { name: "Place Order" }).click();
+      await expect(page.getByRole("table", { name: "Order Lines" })).toBeVisible();
+      await expectAccessible(page);
+      await page.goto(`/orders?search=${customer.email}`);
+      await expect(page.getByRole("table", { name: "Orders" })).toBeVisible();
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();
@@ -236,7 +270,9 @@ for (const colorScheme of ["light", "dark"] as const) {
           .locator("a, button:enabled, select, textarea, input:not([type=radio]), input:checked")
           .filter({ visible: true })
           .count();
-        for (let stop = 0; stop < stops; stop++) {
+        // Its month, day, year and calendar are a stop each.
+        const days = await page.locator("input[type=date]").filter({ visible: true }).count();
+        for (let stop = 0; stop < stops + 3 * days; stop++) {
           await page.keyboard.press("Tab");
           const focus = await focusContrast(page);
           expect(focus.contrast, `focus on ${focus.name}`).toBeGreaterThan(3);

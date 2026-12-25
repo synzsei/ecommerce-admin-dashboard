@@ -6,6 +6,7 @@ import {
   type BrowserContextOptions,
   type Page,
 } from "@playwright/test";
+import { like } from "drizzle-orm";
 import { addStaffMember } from "@/operations/add-staff-member";
 import { createCategory } from "@/operations/categories";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
@@ -19,11 +20,12 @@ import type { StaffMember } from "@/operations/staff-member";
 import { startTwoFactorSetup, turnOnTwoFactor } from "@/operations/two-factor";
 import { removeVariant } from "@/operations/variants";
 import { connectToDatabase, type Database } from "@/server/db/database";
+import { variant } from "@/server/db/schema";
 import { readCode } from "./authenticator";
 import { owner } from "./people";
 import { databaseUrl } from "./postgres";
 import { createClock, createStandIns } from "./stand-ins";
-import { addCategory, addProduct, readToken, setOptions } from "./store";
+import { addCategory, addProduct, orderVariant, putOnSale, readToken, setOptions } from "./store";
 
 type NewStaffMember = {
   role?: Role;
@@ -69,6 +71,9 @@ export const test = base.extend<
     addProducts: (count: number) => Promise<string>;
     addProductWithOptions: () => Promise<string>;
     addCustomer: () => Promise<{ id: string; name: string; email: string }>;
+    findVariants: (word: string) => Promise<{ id: string; sku: string }[]>;
+    stockUp: (variantId: string, quantity: number) => Promise<void>;
+    order: (variantId: string) => Promise<number>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -216,6 +221,36 @@ export const test = base.extend<
     });
   },
 
+  /** The Variants of what addProducts added, in the order of their numbers. */
+  findVariants: async ({ db }, provide) => {
+    await provide((word) =>
+      db
+        .select({ id: variant.id, sku: variant.sku })
+        .from(variant)
+        .where(like(variant.sku, `${word}-%`))
+        .orderBy(variant.sku),
+    );
+  },
+
+  /** Puts a Variant on sale, with this much more in stock. */
+  stockUp: async ({ db }, provide) => {
+    await provide(async (variantId, quantity) => {
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      await putOnSale(withStandIns(db), creator, variantId, quantity);
+    });
+  },
+
+  /**
+   * Orders one of a Variant, for a Customer called Bo Reyes. It is put on sale and in stock first.
+   * Returns the number of the Order.
+   */
+  order: async ({ db }, provide) => {
+    await provide(async (variantId) => {
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      return orderVariant(withStandIns(db), creator, variantId);
+    });
+  },
+
   /** Emails this person a link to reset their password. Returns the page that it leads to. */
   askForReset: async ({ db }, provide) => {
     await provide(async ({ email }) => {
@@ -250,6 +285,8 @@ export const pagePaths = [
   "/profile",
   "/appearance",
   "/roles",
+  "/orders",
+  "/orders/new",
   "/products",
   "/products/new",
   "/inventory",

@@ -23,7 +23,7 @@ async function createTestDependencies() {
   };
 }
 
-type TestDependencies = Awaited<ReturnType<typeof createTestDependencies>>["dependencies"];
+export type TestDependencies = Awaited<ReturnType<typeof createTestDependencies>>["dependencies"];
 
 /** A test with its own empty, migrated database and fresh stand-ins, as `dependencies`. */
 export const test = base.extend<{ dependencies: TestDependencies }>({

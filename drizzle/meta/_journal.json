@@ -113,6 +113,20 @@
       "when": 1798177665197,
       "tag": "0015_customers",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798212279857,
+      "tag": "0016_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798214970009,
+      "tag": "0017_order_drafts",
+      "breakpoints": true
     }
   ]
 }

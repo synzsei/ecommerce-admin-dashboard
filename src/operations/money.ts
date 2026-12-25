@@ -60,7 +60,8 @@ export type Currency = (typeof currencies)[number];
 /** Such as "US Dollar" of "USD". */
 export const currencyNames = new Intl.DisplayNames("en", { type: "currency" });
 
-const MAX_CENTS = 999_999_999_99;
+/** The most that an amount someone types can be, and that the goods in an Order can be worth. */
+export const MAX_CENTS = 999_999_999_99;
 
 /** An amount as someone types it, read as whole cents. The name says what to enter. */
 export const amountInput = (name: string) =>

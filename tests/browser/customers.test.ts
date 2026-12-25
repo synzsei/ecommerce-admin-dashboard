@@ -90,7 +90,10 @@ test("Support looks a Customer up without a way to change them", async ({
   await expect(heading(page)).toHaveText(name);
   await expect(page.getByText(email)).toBeVisible();
   await expect(page.getByText("1 Fern Way")).toBeVisible();
-  await expect(page.getByRole("textbox")).toHaveCount(0);
+  // Besides the days that their Orders can be filtered by.
+  await expect(
+    page.locator("input:not([type=date]), textarea").filter({ visible: true }),
+  ).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Save details" })).toHaveCount(0);
 
   await page.goto("/customers/new");

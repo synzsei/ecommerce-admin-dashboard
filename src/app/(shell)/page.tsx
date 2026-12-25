@@ -3,19 +3,24 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { listCustomers } from "@/operations/customers";
 import { getStore } from "@/operations/get-store";
+import { listOrders } from "@/operations/orders";
 import { listProducts } from "@/operations/products";
 import { formatCount } from "@/operations/quantity";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { DashboardTabs } from "./dashboard-tabs";
 
+const countOrders = (count: number) => `${formatCount(count)} ${count === 1 ? "Order" : "Orders"}`;
+
 export default async function DashboardPage() {
   const actor = await requireActingStaffMember();
   const dependencies = getDependencies();
-  const [store, { total: products }, { total: customers }] = await Promise.all([
+  const [store, { total: products }, { total: customers }, orders, toShip] = await Promise.all([
     getStore(dependencies, actor),
     listProducts(dependencies, actor, { status: "active" }),
     listCustomers(dependencies, actor),
+    listOrders(dependencies, actor),
+    listOrders(dependencies, actor, { fulfillment: "unfulfilled" }),
   ]);
 
   return (
@@ -25,15 +30,18 @@ export default async function DashboardPage() {
         orders
       </PageHeadline>
       <DashboardTabs />
-      {/* Nothing can be ordered yet, so most tiles say what will be in them. */}
       <BentoGrid>
         <Card title={store.name} tone="primary" className="sm:col-span-2 lg:row-span-2">
           <p className="mt-auto max-w-[16ch] pt-16 font-display text-4xl lg:text-5xl">
-            A new Store, ready for its first {products > 0 ? "Order" : "Product"}.
+            {orders.total > 0
+              ? `${countOrders(orders.total)} so far.`
+              : `A new Store, ready for its first ${products > 0 ? "Order" : "Product"}.`}
           </p>
         </Card>
         <Card title="Orders" tone="ink" className="sm:col-span-2">
-          <CardFigure>Nothing to ship</CardFigure>
+          <CardFigure>
+            {toShip.total > 0 ? `${countOrders(toShip.total)} to ship` : "Nothing to ship"}
+          </CardFigure>
           <p>New Orders will wait for you here.</p>
         </Card>
         <Card title="Products">

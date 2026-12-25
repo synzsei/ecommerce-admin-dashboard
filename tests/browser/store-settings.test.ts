@@ -18,20 +18,20 @@ test("an Admin changes the Store Settings, and the logo shows in the rail", asyn
   await expect(page.getByLabel("Store name")).toHaveValue("Fernway");
   await expect(page.getByLabel("Currency")).toHaveValue("USD");
 
-  const taxRate = page.getByLabel("Tax rate (%)");
+  const salesTarget = page.getByLabel("Monthly Sales Target (USD)");
   const saveSales = page.getByRole("button", { name: "Save sales and stock settings" });
-  await taxRate.fill("-1");
+  await salesTarget.fill("0");
   await page.getByLabel("Shipping fee (USD)").fill("4.9");
   await saveSales.click();
-  await expect(page.getByText(/^Enter a tax rate from 0 to 100/)).toBeFocused();
+  await expect(page.getByText("Enter a Sales Target above 0.")).toBeFocused();
   // What was typed is still there to correct.
   await expect(page.getByLabel("Shipping fee (USD)")).toHaveValue("4.9");
-  await taxRate.fill("8.25");
+  await salesTarget.fill("25000");
   await saveSales.click();
   await expect(page.getByText("Saved the sales and stock settings.")).toBeFocused();
   await expect(page.getByLabel("Shipping fee (USD)")).toHaveValue("4.90");
   await page.reload();
-  await expect(taxRate).toHaveValue("8.25");
+  await expect(salesTarget).toHaveValue("25000.00");
 
   await page
     .getByLabel("Choose a logo")
