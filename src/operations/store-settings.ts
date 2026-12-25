@@ -5,6 +5,7 @@ import type { Dependencies } from "./dependencies";
 import { amountInput, currencies, formatMoney } from "./money";
 import { readImage, type Image } from "./image-input";
 import { requirePermission } from "./permissions";
+import { phoneInput } from "./phone-input";
 import { replaceImage } from "./replace-image";
 import type { StaffMember } from "./staff-member";
 import { emailInput } from "./staff-member-input";
@@ -25,10 +26,7 @@ export const thresholdInput = decimalInput({
 const settingsInput = z.object({
   name: storeNameInput,
   email: optional(emailInput),
-  phone: optional(
-    // Loose, because people write them in many ways, such as "030/123456" or with an extension.
-    z.string().regex(/(\d\D*){3}/, "Enter a phone number with at least 3 digits."),
-  ),
+  phone: optional(phoneInput),
   address: optional(linesOfText),
   currency: z.string().pipe(z.enum(currencies, "Choose a currency from the list.")),
   timeZone: z

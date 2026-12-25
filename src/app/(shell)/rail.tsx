@@ -2,6 +2,7 @@
 
 import {
   Boxes,
+  ContactRound,
   LayoutGrid,
   Package,
   ScrollText,
@@ -31,6 +32,7 @@ const pages: RailPage[] = [
   { href: "/products", label: "Products", icon: Package, permission: "products:view" },
   { href: "/inventory", label: "Inventory", icon: Boxes, permission: "inventory:view" },
   { href: "/categories", label: "Categories", icon: Tags, permission: "products:view" },
+  { href: "/customers", label: "Customers", icon: ContactRound, permission: "customers:view" },
   { href: "/staff", label: "Staff", icon: UsersRound, permission: "staff:manage" },
   { href: "/activity", label: "Activity Log", icon: ScrollText, permission: "activity:view" },
   { href: "/settings", label: "Store Settings", icon: Settings, permission: "settings:manage" },

@@ -351,6 +351,24 @@ export const stockMovement = pgTable(
   ],
 );
 
+/** Who buys from the Store. Never signs in, so nothing here leads to a Staff Member. */
+export const customer = pgTable(
+  "customer",
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    /** In lowercase. */
+    email: text(),
+    phone: text(),
+    address: text(),
+  },
+  (table) => [
+    // Also holds for two people adding the same Customer at the same moment.
+    uniqueIndex("customer_email_unique").on(table.email),
+    check("customer_can_be_reached", sql`${table.email} is not null or ${table.phone} is not null`),
+  ],
+);
+
 /** Only what Products need to know of an Order. Nothing adds one yet. */
 export const orderLine = pgTable(
   "order_line",

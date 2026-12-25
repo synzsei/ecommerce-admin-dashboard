@@ -182,6 +182,11 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the
   one to show. An operation that makes images go away passes their addresses to the `removeFiles` that
   `changeProducts` gives it, which removes the files once everything else has worked.
+- `src/operations/customers.ts`: Customers. They have nothing to do with signing in or with Staff
+  Members, even with the same email address. One whose email address is taken is refused with
+  `EmailTakenError`, which says by whom, and the page then links to them. The Activity Log only
+  records which detail of a Customer changed, so that nothing of them stays there once they are
+  Anonymized.
 - `src/app`: pages. They find out who is acting and call operations. Those in `(shell)` share the icon
   rail, which is a bottom bar on phones. A page that needs a permission says so in `rail.tsx`, which
   hides it from everyone else, and shows them `NotAllowed` if they open it directly. On phones, pages
@@ -189,7 +194,8 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   A Server Action whose change may be refused makes it through `attempt`, which turns the refusal
   into words for the form, or through `makeChange`, which also finds out who is acting and refreshes
   the page. A form that changes several fields of something is an `EditForm`, which sends only what was
-  edited.
+  edited. `src/app/create-form.tsx` is the form for creating something that has a page of its
+  own, which it then opens.
 - `src/app/list-view.ts` and `src/components/data-table.tsx`: the table for lists that grow,
   unlike those on the Staff page. The Activity Log came before it, and has its own filters and pages. `readListView`
   reads the view from the page's link and writes the links to other views; `DataTable` draws the rest,

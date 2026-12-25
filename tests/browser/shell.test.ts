@@ -97,6 +97,7 @@ test("the rail and its menus work by keyboard", async ({ page, addStaff }) => {
     main.getByRole("link", { name: "Products" }),
     main.getByRole("link", { name: "Inventory" }),
     main.getByRole("link", { name: "Categories" }),
+    main.getByRole("link", { name: "Customers" }),
     main.getByRole("link", { name: "Staff" }),
     main.getByRole("link", { name: "Activity Log" }),
     main.getByRole("link", { name: "Store Settings" }),
@@ -157,6 +158,7 @@ test.describe("on a phone 360 px wide", () => {
     addStaff,
     addProducts,
     addProductWithOptions,
+    addCustomer,
     askForReset,
     invite,
   }) => {
@@ -193,6 +195,11 @@ test.describe("on a phone 360 px wide", () => {
     await page.goto(await addProductWithOptions());
     await expect(page.getByRole("table", { name: "Variants" })).toBeVisible();
     expect(await sidewaysScroll(page), "a Product with Options").toBe(0);
+    const customer = await addCustomer();
+    await page.goto(`/customers?search=${customer.email}`);
+    await page.getByRole("link", { name: customer.name }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(customer.name);
+    expect(await sidewaysScroll(page), "a Customer").toBe(0);
   });
 
   test("the rail is a bottom bar and the grid a single column", async ({ page }) => {
@@ -245,7 +252,7 @@ test.describe("on a phone 360 px wide", () => {
     // Everything that Support may open fits.
     await page.context().clearCookies();
     await arriveAs(page, await addStaff({ role: "support" }));
-    await expect(main.getByRole("link")).toHaveCount(3);
+    await expect(main.getByRole("link")).toHaveCount(4);
     await expect(main.getByRole("button")).toHaveCount(0);
   });
 });

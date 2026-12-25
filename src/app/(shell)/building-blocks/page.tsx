@@ -8,6 +8,7 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
 import { Checkbox } from "@/components/checkbox";
 import { DataTable, Table } from "@/components/data-table";
+import { DetailList } from "@/components/detail-list";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { ProductImage } from "@/components/product-image";
@@ -164,6 +165,21 @@ export default async function BuildingBlocksPage() {
         <Card title="Change messages" className="sm:col-span-2">
           <ChangeMessage result={{ text: "Your name was changed.", isProblem: false }} />
           <ChangeMessage result={{ text: "That did not work. Try again.", isProblem: true }} />
+          <ChangeMessage
+            result={{
+              text: "Something is in the way.",
+              isProblem: true,
+              link: { href: "/building-blocks", label: "Open it" },
+            }}
+          />
+        </Card>
+        <Card title="Details that cannot be changed" className="sm:col-span-2">
+          <DetailList
+            details={[
+              { term: "Name", value: "Sample" },
+              { term: "Several lines", value: "The first\nThe second" },
+            ]}
+          />
         </Card>
         <Card title="Chart colors" className="sm:col-span-2">
           <div aria-hidden className="mt-auto flex h-24 items-end gap-1">

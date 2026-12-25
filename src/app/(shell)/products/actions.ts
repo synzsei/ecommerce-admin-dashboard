@@ -1,7 +1,7 @@
 "use server";
 
 import { makeChange } from "@/app/make-change";
-import type { Outcome } from "@/app/outcome";
+import type { CreateOutcome } from "@/app/outcome";
 import {
   activateProduct,
   archiveProducts,
@@ -12,8 +12,7 @@ import {
 } from "@/operations/products";
 import { getDependencies } from "@/server/dependencies";
 
-/** Also returns the id of the new Product, for opening its page. */
-export async function create(input: ProductInput): Promise<Outcome & { id?: string }> {
+export async function create(input: ProductInput): Promise<CreateOutcome> {
   let id: string | undefined;
   const outcome = await makeChange(async (actor) => {
     id = await createProduct(getDependencies(), actor, input);

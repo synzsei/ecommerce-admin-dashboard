@@ -9,6 +9,7 @@ import {
 import { addStaffMember } from "@/operations/add-staff-member";
 import { createCategory } from "@/operations/categories";
 import { initialAppearance, type Appearance } from "@/operations/appearance";
+import { createCustomer } from "@/operations/customers";
 import { inviteStaffMember } from "@/operations/invitations";
 import { changeAppearance } from "@/operations/own-appearance";
 import { requestPasswordReset } from "@/operations/password-reset";
@@ -67,6 +68,7 @@ export const test = base.extend<
     addCategories: (count: number) => Promise<string>;
     addProducts: (count: number) => Promise<string>;
     addProductWithOptions: () => Promise<string>;
+    addCustomer: () => Promise<{ id: string; name: string; email: string }>;
     openOnAnotherDevice: (options?: BrowserContextOptions) => Promise<Page>;
   },
   { db: Database }
@@ -199,6 +201,21 @@ export const test = base.extend<
     });
   },
 
+  /** Adds a Customer with a name and email address of their own, a phone number and an address. */
+  addCustomer: async ({ db }, provide) => {
+    await provide(async () => {
+      const creator = await addDirectly(db, { ...newPerson(), role: "owner" });
+      const word = `Test-${randomUUID().slice(0, 8)}`;
+      const details = { name: `${word} Reyes`, email: `${word}@example.com`.toLowerCase() };
+      const id = await createCustomer(withStandIns(db), creator, {
+        ...details,
+        phone: "+1 (555) 010-0199",
+        address: "1 Fern Way\nPortland, OR 97201",
+      });
+      return { id, ...details };
+    });
+  },
+
   /** Emails this person a link to reset their password. Returns the page that it leads to. */
   askForReset: async ({ db }, provide) => {
     await provide(async ({ email }) => {
@@ -237,6 +254,8 @@ export const pagePaths = [
   "/products/new",
   "/inventory",
   "/categories",
+  "/customers",
+  "/customers/new",
   "/staff",
   "/activity",
   "/settings",

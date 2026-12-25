@@ -1,8 +1,10 @@
 import { Package, Store } from "lucide-react";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
+import { listCustomers } from "@/operations/customers";
 import { getStore } from "@/operations/get-store";
 import { listProducts } from "@/operations/products";
+import { formatCount } from "@/operations/quantity";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { DashboardTabs } from "./dashboard-tabs";
@@ -10,9 +12,10 @@ import { DashboardTabs } from "./dashboard-tabs";
 export default async function DashboardPage() {
   const actor = await requireActingStaffMember();
   const dependencies = getDependencies();
-  const [store, { total: products }] = await Promise.all([
+  const [store, { total: products }, { total: customers }] = await Promise.all([
     getStore(dependencies, actor),
     listProducts(dependencies, actor, { status: "active" }),
+    listCustomers(dependencies, actor),
   ]);
 
   return (
@@ -38,7 +41,7 @@ export default async function DashboardPage() {
           <p className="text-muted-foreground">What the Store sells, with its prices and stock.</p>
         </Card>
         <Card title="Customers" tone="tint">
-          <CardFigure>None yet</CardFigure>
+          <CardFigure>{customers > 0 ? formatCount(customers) : "None yet"}</CardFigure>
           <p>Who buys from the Store, and what they ordered.</p>
         </Card>
       </BentoGrid>

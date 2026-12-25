@@ -139,6 +139,25 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("a Customer's page is accessible, whether or not it can be changed", async ({
+      page,
+      addStaff,
+      addCustomer,
+    }) => {
+      const { id, name, email } = await addCustomer();
+      await arriveAs(page, await addStaff());
+      await page.goto(`/customers?search=${email}`);
+      await expect(page.getByRole("link", { name })).toBeVisible();
+      await expectAccessible(page);
+      await page.goto(`/customers/${id}`);
+      await expectAccessible(page);
+
+      await page.context().clearCookies();
+      await arriveAs(page, await addStaff({ role: "support" }));
+      await page.goto(`/customers/${id}`);
+      await expectAccessible(page);
+    });
+
     test("a Product with images and Options is accessible, also when editing them", async ({
       page,
       addStaff,
