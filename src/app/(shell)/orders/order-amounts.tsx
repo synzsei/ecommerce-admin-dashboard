@@ -1,5 +1,6 @@
 import { formatMoney, type Currency } from "@/operations/money";
-import { writeTaxRate, type OrderTotals } from "@/operations/order-totals";
+import type { OrderTotals } from "@/operations/order-totals";
+import { writeTaxRate } from "@/operations/tax-rate";
 
 type OrderAmountsProps = { amounts: OrderTotals; taxRate: number; currency: Currency };
 

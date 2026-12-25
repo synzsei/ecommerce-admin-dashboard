@@ -9,7 +9,7 @@ import { StoreLogo } from "@/components/store-logo";
 import { TextAreaField } from "@/components/text-area-field";
 import { TextField } from "@/components/text-field";
 import { currencies, currencyNames, writeAmount } from "@/operations/money";
-import { writeTaxRate } from "@/operations/order-totals";
+import { writeTaxRate } from "@/operations/tax-rate";
 import { isAllowed } from "@/operations/permissions";
 import { getStoreSettings } from "@/operations/store-settings";
 import { describeTimeZone, formatMoment, timeZones } from "@/operations/time-zone";

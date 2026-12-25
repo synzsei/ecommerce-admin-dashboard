@@ -154,7 +154,7 @@ test("an Order takes its Variants out of stock, as movements that say which Orde
   });
 });
 
-test("an Order that exceeds stock is refused, naming the item, and nothing is saved", async ({
+test("an Order that exceeds stock is refused, naming the Variant, and nothing is saved", async ({
   dependencies,
 }) => {
   const ada = await setUpFernway(dependencies);
@@ -395,16 +395,17 @@ test("an Order is refused if it no longer comes to what was quoted", async ({ de
   const customerId = await addBo(dependencies, ada);
   const { id, productId } = await sell(dependencies, ada, { name: "Oak table", price: "100" });
   await changeProduct(dependencies, ada, productId, { price: "120" });
-  const place = (quotedTotal: number) =>
+  const place = (total: number, currency: "USD" | "EUR" = "USD") =>
     createOrder(dependencies, ada, {
       customerId,
       lines: [{ variantId: id, quantity: "1" }],
-      quotedTotal,
+      quoted: { total, currency },
     });
 
   await expect(place(100_00)).rejects.toThrow(
-    "The total is now $120.00 instead of $100.00, because a price or the tax rate has changed.",
+    "The total is now $120.00 instead of $100.00, because a price, the tax rate or the currency has changed.",
   );
+  await expect(place(120_00, "EUR")).rejects.toThrow("The total is now $120.00 instead of €120.00");
   expect((await listOrders(dependencies, ada)).total).toBe(0);
   await place(120_00);
 });

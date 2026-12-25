@@ -17,9 +17,12 @@ function taxOn(cents: number, taxRate: number) {
   return Number((parts + 50_000n) / 100_000n);
 }
 
+export const addUpGoods = (lines: OrderParts["lines"]) =>
+  lines.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+
 /** Every amount in whole cents. The tax is on the goods together, and not on the shipping fee. */
 export function addUpOrder({ lines, taxRate, shippingFee }: OrderParts) {
-  const goods = lines.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+  const goods = addUpGoods(lines);
   const tax = taxOn(goods, taxRate);
   return { goods, tax, shippingFee, total: goods + tax + shippingFee };
 }
@@ -28,6 +31,3 @@ export type OrderTotals = ReturnType<typeof addUpOrder>;
 
 /** Such as "#1001". */
 export const formatOrderNumber = (number: number) => `#${number}`;
-
-/** A tax rate as it is typed, such as "8.25". */
-export const writeTaxRate = (taxRate: number) => String(taxRate / 1000);

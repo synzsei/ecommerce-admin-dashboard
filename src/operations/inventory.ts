@@ -74,7 +74,10 @@ export function findStock(db: Database | Transaction) {
       places: combination.places,
       sku: variant.sku,
       price: variant.price,
-      isOnSale: variant.isOnSale,
+      /** Whether it can be ordered, if there is any in stock. */
+      isSellable: sql<boolean>`${variant.isOnSale} and ${product.status} = 'active'`.as(
+        "is_sellable",
+      ),
       status: product.status,
       image: sql<string | null>`(${image})`.as("image"),
       stock: moved.stock,

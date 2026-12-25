@@ -7,12 +7,12 @@ import { ProductImage } from "@/components/product-image";
 import { StatusDot } from "@/components/status-dot";
 import { TextField } from "@/components/text-field";
 import { formatMoney, type Currency } from "@/operations/money";
-import type { Sellable } from "@/operations/orders";
+import type { SellableVariant } from "@/operations/orders";
 import { formatCount, quantityInput } from "@/operations/quantity";
 
 /** An Order Line that is being put together. */
 export type DraftLine = {
-  variant: Sellable;
+  variant: SellableVariant;
   /** As it is typed. */
   quantity: string;
 };

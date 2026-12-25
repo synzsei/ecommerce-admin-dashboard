@@ -170,7 +170,7 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
 - `src/operations/variants.ts`: Options, and the Variants they make. `changeOptions` takes all Options of
   a Product as they should be; `planVariants` in `combinations.ts` decides which Variants stay, go and
   are added, and the page uses it too, to say so beforehand. A Variant can be off sale while its Product
-  is Active, so whatever sells one has to check `isOnSale` as well as the Product Status.
+  is Active, so whatever sells one has to check both, as `isSellable` in `findStock` does.
   `change-products.ts` holds what these operations share with those on Products.
 - `src/operations/inventory.ts`: stock, which is only ever the sum of a Variant's Stock Movements
   ([ADR 0003](docs/adr/0003-stock-as-movements.md)). Whatever changes it locks the Variant first, so that
@@ -179,10 +179,11 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   see it; `getProductStock` has it.
 - `src/operations/orders.ts`: Orders. `createOrder` is the only way to create one, wherever it comes from
   ([ADR 0004](docs/adr/0004-record-payments-not-process-them.md)). It locks the Variants with `lockToOrder`, always in
-  the same order, so that two Orders for the last item cannot both have it. An Order keeps its tax rate,
+  the same order, so that two Orders for the last one in stock cannot both have it. An Order keeps its tax rate,
   tax and shipping fee, and its Order Lines their name, SKU and price, so read them from there
   and never from the Product or the settings. `addUpOrder` in `order-totals.ts` works out what it comes
-  to, and the page uses it too, to show that beforehand.
+  to, and the page uses it too, to show that beforehand, with the tax rate, fee and currency from
+  `getOrderTerms`.
 - `src/operations/store-days.ts`: filters by day, which begin and end with the day in the Store's time zone.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the

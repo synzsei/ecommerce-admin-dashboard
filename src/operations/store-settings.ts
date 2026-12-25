@@ -4,7 +4,7 @@ import { decimalInput } from "./decimal-input";
 import type { Dependencies } from "./dependencies";
 import { amountInput, currencies, formatMoney } from "./money";
 import { readImage, type Image } from "./image-input";
-import { writeTaxRate } from "./order-totals";
+import { writeTaxRate } from "./tax-rate";
 import { requirePermission } from "./permissions";
 import { phoneInput } from "./phone-input";
 import { RefusedError } from "./refused-error";

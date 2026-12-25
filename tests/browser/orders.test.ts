@@ -10,12 +10,15 @@ const card = (page: Page, title: string) =>
     .locator("section")
     .filter({ has: page.getByRole("heading", { level: 2, name: title, exact: true }) });
 const total = (page: Page) => card(page, "Total");
+
 /** Says who the Order is for, once someone is chosen. */
+const chosen = (page: Page) => card(page, "Customer").getByRole("paragraph").first();
+
 async function expectChosen(page: Page, name: string) {
-  const chosen = card(page, "Customer").getByRole("paragraph").first();
-  await expect(chosen).toHaveText(name);
-  await expect(chosen).toBeFocused();
+  await expect(chosen(page)).toHaveText(name);
+  await expect(chosen(page)).toBeFocused();
 }
+
 const openOrders = (page: Page) =>
   page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Orders" }).click();
 
@@ -143,6 +146,47 @@ test("a new Customer is created without losing the Order, or found to be there a
   await page.getByRole("button", { name: "Place Order" }).click();
   await expect(heading(page)).toHaveText(/^Order #/);
   await expect(page.getByRole("link", { name: `${word} Lund` })).toBeVisible();
+});
+
+test("nothing of the Order is lost while the page is slow to follow", async ({
+  page,
+  addStaff,
+  addProducts,
+  addCustomer,
+  findVariants,
+  stockUp,
+}) => {
+  const word = await addProducts(2);
+  const [first, second] = await findVariants(word);
+  await stockUp(first!.id, 5);
+  await stockUp(second!.id, 1);
+  const customer = await addCustomer();
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/orders/new?customers=${customer.email}`);
+  await page.getByLabel("Shipping address").fill("2 Oak Lane");
+  await page.route(/orders\/new/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.continue();
+  });
+
+  // Searches before whoever was chosen has loaded.
+  await page.getByRole("button", { name: `Choose ${customer.name}` }).click();
+  await page.getByLabel("Search by name or SKU").fill(word);
+  await card(page, "Variants on sale").getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: `Add ${word} 01` }).click();
+  await page.getByRole("button", { name: `Add ${word} 02` }).click();
+  await expect(chosen(page)).toHaveText(customer.name);
+  await expect(page.getByLabel("Shipping address")).toHaveValue("2 Oak Lane");
+
+  // Corrects a quantity before the Order is refused for another one.
+  await page.getByLabel(`Quantity of ${word} 02`).fill("3");
+  await page.getByRole("button", { name: "Place Order" }).click();
+  await page.getByLabel(`Quantity of ${word} 02`).fill("1");
+  await expect(page.getByText(`There is only 1 of ${word} 02 in stock.`)).toBeVisible();
+  await expect(page.getByLabel(`Quantity of ${word} 02`)).toHaveValue("1");
+  await page.getByRole("button", { name: "Place Order" }).click();
+  await expect(heading(page)).toHaveText(/^Order #/);
+  await expect(card(page, "Customer")).toContainText("2 Oak Lane");
 });
 
 test("an Order whose price has changed since is not placed before that is seen", async ({

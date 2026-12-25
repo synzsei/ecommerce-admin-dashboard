@@ -12,7 +12,7 @@ import { TextField } from "@/components/text-field";
 import type { Customer } from "@/operations/customers";
 import { amountInput, formatMoney, writeAmount } from "@/operations/money";
 import { addUpOrder } from "@/operations/order-totals";
-import type { getOrderTerms, Sellable } from "@/operations/orders";
+import type { getOrderTerms, SellableVariant } from "@/operations/orders";
 import { formatCount } from "@/operations/quantity";
 import { place } from "../actions";
 import { OrderAmounts } from "../order-amounts";
@@ -28,7 +28,7 @@ type OrderFormProps = {
   customer: Customer | null;
   canCreateCustomer: boolean;
   customers: Found<FoundCustomer>;
-  sellable: Found<Sellable>;
+  sellable: Found<SellableVariant>;
 };
 
 /** What the Order comes to as it is now, or nothing while something typed makes no sense. */
@@ -52,17 +52,21 @@ export function OrderForm({
 }: OrderFormProps) {
   const router = useRouter();
   const { isPending, result, change } = useChange();
-  const { isLoading, open } = useOrderLink();
+  const link = useOrderLink();
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [shippingFee, setShippingFee] = useState(writeAmount(terms.shippingFee));
-  // Until it is typed, the address is that of whoever is chosen.
+  // Until it is typed, the address is that of whoever is chosen. One typed for someone does not go to
+  // whoever is chosen instead, but one typed before anyone was chosen is for all of them.
   const [typed, setTyped] = useState<{ address: string; customerId?: string }>();
   const { currency, taxRate } = terms;
+  const isForAnyone = typed?.customerId === undefined && Boolean(typed?.address.trim());
   const address =
-    typed && typed.customerId === customer?.id ? typed.address : (customer?.address ?? "");
+    typed && (isForAnyone || typed.customerId === customer?.id)
+      ? typed.address
+      : (customer?.address ?? "");
   const amounts = addUpDraft(lines, shippingFee, terms);
 
-  function add(variant: Sellable) {
+  function add(variant: SellableVariant) {
     const existing = lines.find((line) => line.variant.id === variant.id);
     if (!existing) return setLines([...lines, { variant, quantity: "1" }]);
     const quantity = String((readQuantity(existing) ?? 0) + 1);
@@ -78,13 +82,14 @@ export function OrderForm({
           lines: lines.map(({ variant, quantity }) => ({ variantId: variant.id, quantity })),
           address,
           shippingFee,
-          quotedTotal: amounts?.total,
+          quoted: amounts && { total: amounts.total, currency },
         });
         number = outcome.number;
         // Their prices or stock may be why it was refused.
-        const findNow = ({ id }: Sellable) => outcome.sellable?.find((now) => now.id === id);
+        const findNow = ({ id }: SellableVariant) => outcome.sellable?.find((now) => now.id === id);
         if (outcome.sellable) {
-          setLines(
+          // What was changed in the meantime stays.
+          setLines((lines) =>
             lines.map((line) => ({ ...line, variant: findNow(line.variant) ?? line.variant })),
           );
         }
@@ -97,14 +102,19 @@ export function OrderForm({
 
   return (
     <BentoGrid>
-      <CustomerCard customer={customer} customers={customers} canCreate={canCreateCustomer} />
+      <CustomerCard
+        customer={customer}
+        customers={customers}
+        canCreate={canCreateCustomer}
+        link={link}
+      />
       <Card title="Variants on sale" className="sm:col-span-2">
         <SearchList
           names={{ one: "Variant", many: "Variants" }}
           label="Search by name or SKU"
           found={sellable}
-          isLoading={isLoading}
-          onSearch={(text) => open({ variants: text })}
+          isLoading={link.isLoading}
+          onSearch={(text) => link.open({ variants: text })}
         >
           {(variant) => (
             <>

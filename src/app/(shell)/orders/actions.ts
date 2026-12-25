@@ -9,7 +9,12 @@ import {
   type Customer,
   type CustomerInput,
 } from "@/operations/customers";
-import { createOrder, getSellable, type OrderInput, type Sellable } from "@/operations/orders";
+import {
+  createOrder,
+  getSellable,
+  type OrderInput,
+  type SellableVariant,
+} from "@/operations/orders";
 import { RefusedError } from "@/operations/refused-error";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
@@ -17,7 +22,7 @@ import { getDependencies } from "@/server/dependencies";
 export type PlaceOutcome = Outcome & {
   number?: number;
   /** After a refusal, those of the Variants that can still be ordered, as they are now. */
-  sellable?: Sellable[];
+  sellable?: SellableVariant[];
 };
 
 export async function place(input: OrderInput): Promise<PlaceOutcome> {

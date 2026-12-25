@@ -6,7 +6,7 @@ import { Card } from "@/components/card";
 import type { Customer } from "@/operations/customers";
 import { NewCustomerDialog } from "./new-customer-dialog";
 import { SearchList, type Found } from "./search-list";
-import { useOrderLink } from "./use-order-link";
+import type { OrderLink } from "./use-order-link";
 
 export type FoundCustomer = Pick<Customer, "id" | "name" | "email" | "phone">;
 
@@ -15,14 +15,15 @@ type CustomerCardProps = {
   customer: Customer | null;
   customers: Found<FoundCustomer>;
   canCreate: boolean;
+  link: OrderLink;
 };
 
 const describeContact = ({ email, phone }: Pick<Customer, "email" | "phone">) =>
   [email, phone].filter(Boolean).join(" · ");
 
 /** Finds or creates the Customer who orders. */
-export function CustomerCard({ customer, customers, canCreate }: CustomerCardProps) {
-  const { isLoading, open } = useOrderLink();
+export function CustomerCard({ customer, customers, canCreate, link }: CustomerCardProps) {
+  const { isLoading, open } = link;
   const startRef = useFocusOnChange(customer?.id);
   const choose = (id: string) => open({ customer: id, customers: "" });
 

@@ -7,9 +7,9 @@ import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
 import { findStock, lockToOrder } from "./inventory";
 import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from "./list-view";
-import { amountInput, formatMoney, MAX_CENTS } from "./money";
+import { amountInput, currencies, formatMoney, MAX_CENTS } from "./money";
 import { fulfillmentStatuses, paymentStatuses } from "./order-status";
-import { addUpOrder } from "./order-totals";
+import { addUpGoods, addUpOrder } from "./order-totals";
 import { requirePermission } from "./permissions";
 import { formatCount, quantityInput } from "./quantity";
 import { RefusedError } from "./refused-error";
@@ -35,8 +35,8 @@ const orderInput = z.object({
   address: addressInput.optional(),
   /** Left out, it is the Store's. */
   shippingFee: amountInput("a shipping fee").optional(),
-  /** What the Customer was told that it comes to, in cents. Refused if that has changed since. */
-  quotedTotal: z.int().optional(),
+  /** What the Customer was told that it comes to, with the total in cents. Refused if that has changed since. */
+  quoted: z.object({ total: z.int(), currency: z.enum(currencies) }).optional(),
 });
 
 /** What is ordered, with numbers as typed into a form. */
@@ -62,11 +62,7 @@ export async function getOrderTerms({ db }: Dependencies, actor: StaffMember) {
 /** Every Variant that can be ordered, whether or not there is any in stock. */
 function findSellable(db: Database) {
   const all = findStock(db);
-  return db
-    .select()
-    .from(all)
-    .where(and(all.isOnSale, eq(all.status, "active")))
-    .as("sellable");
+  return db.select().from(all).where(eq(all.isSellable, true)).as("sellable");
 }
 
 type FoundSellable = ReturnType<typeof findSellable>;
@@ -105,7 +101,7 @@ export async function getSellable({ db }: Dependencies, actor: StaffMember, ids:
   return db.select(sellableColumns(all)).from(all).where(inArray(all.id, ids));
 }
 
-export type Sellable = Awaited<ReturnType<typeof getSellable>>[number];
+export type SellableVariant = Awaited<ReturnType<typeof getSellable>>[number];
 
 type WantedLine = z.output<typeof orderInput>["lines"][number];
 
@@ -121,7 +117,7 @@ async function readLines(tx: Transaction, wanted: WantedLine[]) {
 
   const twice = lines.find(({ variant }, index) => ids.indexOf(variant.id) < index);
   if (twice) throw new RefusedError(`${twice.variant.name} is in the Order twice.`);
-  const unsold = lines.filter(({ variant }) => !(variant.isOnSale && variant.status === "active"));
+  const unsold = lines.filter(({ variant }) => !variant.isSellable);
   const short = lines.filter(({ variant, quantity }) => quantity > variant.stock);
   const problems =
     unsold.length > 0
@@ -153,32 +149,33 @@ export async function createOrder(
   input: OrderInput,
 ) {
   requirePermission(actor, "orders:create");
-  const { customerId, lines: wanted, quotedTotal, ...chosen } = orderInput.parse(input);
+  const { customerId, lines: wanted, quoted, ...chosen } = orderInput.parse(input);
   return db.transaction(async (tx) => {
     // Locked, so that the currency cannot change until there is an Order to keep it from that.
     const [terms] = await selectTerms(tx).for("share");
-    const [buyer] = await tx
+    const [orderedBy] = await tx
       .select({ address: customer.address })
       .from(customer)
       .where(eq(customer.id, customerId))
       .for("share");
-    if (!buyer) throw new RefusedError("This Customer no longer exists.");
+    if (!orderedBy) throw new RefusedError("This Customer no longer exists.");
     const lines = await readLines(tx, wanted);
 
     const { taxRate, currency } = terms!;
     const shippingFee = chosen.shippingFee ?? terms!.shippingFee;
     // Blank is an address too: whoever placed it says that it goes nowhere.
-    const address = chosen.address === undefined ? buyer.address : chosen.address;
+    const address = chosen.address === undefined ? orderedBy.address : chosen.address;
     const { goods, tax, total } = addUpOrder({ lines, taxRate, shippingFee });
     if (goods > MAX_CENTS) {
       throw new RefusedError(
         `The goods in an Order can be worth at most ${formatMoney(MAX_CENTS, currency)}.`,
       );
     }
-    if (quotedTotal !== undefined && quotedTotal !== total) {
-      const [now, quoted] = [formatMoney(total, currency), formatMoney(quotedTotal, currency)];
+    if (quoted && !(quoted.total === total && quoted.currency === currency)) {
+      const now = formatMoney(total, currency);
+      const before = formatMoney(quoted.total, quoted.currency);
       throw new RefusedError(
-        `The total is now ${now} instead of ${quoted}, because a price or the tax rate has changed. Check it, then place the Order again.`,
+        `The total is now ${now} instead of ${before}, because a price, the tax rate or the currency has changed. Check it, then place the Order again.`,
       );
     }
     const by = { staffMemberId: actor.id };
@@ -247,7 +244,7 @@ export async function getOrder({ db }: Dependencies, actor: StaffMember, number:
     .innerJoin(variant, eq(variant.id, orderLine.variantId))
     .where(eq(orderLine.orderNumber, number))
     .orderBy(asc(orderLine.position));
-  const goods = lines.reduce((sum, { price, quantity }) => sum + price * quantity, 0);
+  const goods = addUpGoods(lines);
   // With the tax as it was worked out then, however that may be done by now.
   return { ...found, lines, goods, total: goods + found.tax + found.shippingFee };
 }
