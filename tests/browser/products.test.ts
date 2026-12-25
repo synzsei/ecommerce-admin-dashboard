@@ -268,6 +268,39 @@ test("a Manager adds Options, and sets the SKU and prices of the Variants they m
   await expect(row).toContainText("$10.00 – $12.00");
 });
 
+test("what was typed in the details stays there while the first Option is saved, or the last removed", async ({
+  page,
+  addStaff,
+  addProducts,
+}) => {
+  const word = await addProducts(1);
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/products?search=${word}`);
+  await page.getByRole("link", { name: `${word} 01` }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  const description = page.getByLabel("Description");
+
+  await name.fill(`${word} shirt`);
+  await description.fill("Washed linen.");
+  await page.getByRole("button", { name: "Add an Option" }).click();
+  await page.keyboard.type("Size");
+  await page.getByLabel("Value 1 of Size").fill("S");
+  await page.getByRole("button", { name: "Save Options" }).click();
+  await expect(page.getByText("Saved the Options.")).toBeFocused();
+  await expect(page.getByLabel("SKU")).toHaveCount(0);
+  await expect(name).toHaveValue(`${word} shirt`);
+  await expect(description).toHaveValue("Washed linen.");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Saved the details.")).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${word} shirt`);
+
+  await description.fill("Washed linen, made in Portugal.");
+  await page.getByRole("button", { name: "Remove Option Size" }).click();
+  await page.getByRole("button", { name: "Save Options" }).click();
+  await expect(page.getByLabel("SKU")).toHaveValue(`${word}-01`);
+  await expect(description).toHaveValue("Washed linen, made in Portugal.");
+});
+
 test("values are reordered by keyboard, and Variants removed, added again and taken off sale", async ({
   page,
   db,
