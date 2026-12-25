@@ -29,6 +29,7 @@ import {
 } from "./combinations";
 import type { Dependencies } from "./dependencies";
 import { readStore } from "./get-store";
+import { readProductStock } from "./inventory";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { optional, tidyText } from "./text-input";
@@ -181,11 +182,22 @@ async function insertVariants(
 
 const keepsOne = "A Product always keeps at least one Variant.";
 
-async function deleteVariants(tx: Transaction, variants: Variant[]) {
+/** Returns what to put into the Activity Log. */
+async function deleteVariants(
+  tx: Transaction,
+  product: Pick<Product, "id" | "name">,
+  variants: Variant[],
+) {
   const ordered = variants.find(({ isOrdered }) => isOrdered);
   if (ordered) throw new RefusedError(explainWhyVariantKept(ordered));
   const ids = variants.map(({ id }) => id);
+  const stock = await readProductStock(tx, product.id);
   await tx.delete(variant).where(inArray(variant.id, ids));
+  return variants.map((variant): Activity => ({
+    kind: "variant-removed",
+    name: nameInFull(product, variant),
+    stock: stock.find(({ id }) => id === variant.id)?.stock,
+  }));
 }
 
 /** The first name that is there twice, whatever the capitals. */
@@ -324,7 +336,8 @@ export async function changeOptions(
   await changeVariants(dependencies, actor, async (tx) => {
     const to = optionsInput.parse(input.to);
     requireSensible(to);
-    const { name, options: before, variants } = await lockProduct(tx, productId);
+    const product = await lockProduct(tx, productId);
+    const { name, options: before, variants } = product;
     requireCurrent(before, input);
 
     const after = to.map(({ id = randomUUID(), name, values }) => ({
@@ -338,7 +351,7 @@ export async function changeOptions(
     if (after.length === 0 && offSale) {
       throw new RefusedError(`Put ${offSale.name} on sale before you remove the last Option.`);
     }
-    await deleteVariants(tx, dropped);
+    const removals = await deleteVariants(tx, product, dropped);
     await saveOptions(tx, productId, before, after);
     await saveCombinations(
       tx,
@@ -350,13 +363,7 @@ export async function changeOptions(
       // The page says nothing of Variants any more, so nobody could see or change it.
       await tx.update(variant).set({ imageId: null }).where(eq(variant.productId, productId));
     }
-    return [
-      ...describeOptionChanges(name, before, after),
-      ...dropped.map((variant): Activity => ({
-        kind: "variant-removed",
-        name: nameInFull({ name }, variant),
-      })),
-    ];
+    return [...describeOptionChanges(name, before, after), ...removals];
   });
 }
 
@@ -474,8 +481,7 @@ export async function removeVariant(
     const product = await lockProduct(tx, productId);
     const found = findVariants(product, [id]);
     if (product.variants.length === 1) throw new RefusedError(keepsOne);
-    await deleteVariants(tx, found);
-    return [{ kind: "variant-removed", name: nameInFull(product, found[0]!) }];
+    return deleteVariants(tx, product, found);
   });
 }
 

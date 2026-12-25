@@ -15,6 +15,7 @@ import { SaveOutcome } from "@/components/save-outcome";
 import { SegmentedMeter } from "@/components/segmented-meter";
 import { SelectField } from "@/components/select-field";
 import { StatusDot } from "@/components/status-dot";
+import { StockCount } from "@/components/stock-count";
 import { StoreLogo } from "@/components/store-logo";
 import { TabPills } from "@/components/tab-pills";
 import { TextAreaField } from "@/components/text-area-field";
@@ -47,7 +48,7 @@ const exampleTable = {
       header: "Stock",
       sort: "stock" as const,
       kind: "number" as const,
-      cell: ({ stock }: { stock: number }) => stock,
+      cell: ({ stock }: { stock: number }) => <StockCount stock={stock} isLow={stock < 5} />,
     },
     {
       header: "Actions",
@@ -188,7 +189,7 @@ export default async function BuildingBlocksPage() {
           />
         </Card>
         <Card title="Short table" className="sm:col-span-2 lg:col-span-4">
-          <Table label="A few examples" columns={exampleTable.columns} rows={exampleRows} />
+          <Table label="A few examples" isWide columns={exampleTable.columns} rows={exampleRows} />
         </Card>
         <Card title="Table without rows" className="sm:col-span-2 lg:col-span-4">
           <DataTable

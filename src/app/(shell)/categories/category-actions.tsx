@@ -22,7 +22,7 @@ export function CategoryActions({ id, name }: CategoryActionsProps) {
   }
 
   return (
-    <div className="flex flex-wrap gap-2 md:justify-end">
+    <div className="flex flex-wrap gap-2 as-table:justify-end">
       <Dialog
         title={`Rename ${name}`}
         trigger={

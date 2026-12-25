@@ -7,25 +7,26 @@ import { ChangeMessage } from "@/components/change-message";
 import { SelectField } from "@/components/select-field";
 import { TextField } from "@/components/text-field";
 import type { MovementInput } from "@/operations/inventory";
+import { movementReasonNames } from "@/operations/movement-reasons";
 import { formatCount } from "@/operations/quantity";
 import { record } from "./actions";
 
 /** What can have happened, in the words of the form. */
 const kinds = {
   restock: {
-    label: "Restock",
+    label: movementReasonNames.restock,
     amount: "How many came in",
     explanation: "Adds what was delivered.",
     done: (name: string) => `Recorded the restock of ${name}.`,
   },
   damage: {
-    label: "Damage",
+    label: movementReasonNames.damage,
     amount: "How many were damaged",
     explanation: "Takes away what can no longer be sold.",
     done: (name: string) => `Recorded the damage to ${name}.`,
   },
   correction: {
-    label: "Correction",
+    label: movementReasonNames.correction,
     amount: "Difference",
     explanation: "Adds or takes away, such as 3 or -2.",
     done: (name: string) => `Recorded the correction of ${name}.`,

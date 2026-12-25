@@ -440,6 +440,29 @@ test("what was never ordered can be deleted, and its history goes with it", asyn
   ).rejects.toThrow("This Variant no longer exists.");
 });
 
+test("the Activity Log says how much stock went with what was removed", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const { shirt, rug } = await fillStock(dependencies, ada);
+  const red = (await listStock(dependencies, ada, { search: "S, Red" })).rows[0]!;
+  const blank = (await listStock(dependencies, ada, { search: "M, Red" })).rows[0]!;
+
+  await removeVariant(dependencies, ada, shirt, blank.id);
+  // Leaves only "S, Sky" and "M, Sky".
+  await setOptions(dependencies, ada, shirt, { Size: ["S", "M"], Color: ["Sky"] });
+  await deleteProduct(dependencies, ada, rug);
+
+  expect(await getStock(dependencies, ada, red.id)).toBeNull();
+  const { entries } = await listActivity(dependencies, ada);
+  expect(entries.slice(0, 4).map(({ description }) => description)).toEqual([
+    "Deleted the Product rug, with a stock of 7",
+    "Removed the Variant T-shirt, S, Red, with a stock of 20",
+    "Removed Red from the Option Color of T-shirt",
+    "Removed the Variant T-shirt, M, Red",
+  ]);
+});
+
 // The one test that goes past operations, because none of them offers this.
 test("the database refuses to change or delete a movement", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);

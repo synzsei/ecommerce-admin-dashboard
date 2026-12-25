@@ -72,7 +72,8 @@ export type Activity =
       to: string | null;
     }
   | { kind: "product-status-changed"; name: string; from: ProductStatus; to: ProductStatus }
-  | { kind: "product-deleted"; name: string }
+  /** With the stock that it still had, if any, because its Stock Movements go too. */
+  | { kind: "product-deleted"; name: string; stock?: number }
   | { kind: "product-image-added"; name: string }
   | { kind: "product-image-removed"; name: string }
   | { kind: "product-image-described"; name: string }
@@ -85,10 +86,7 @@ export type Activity =
   | { kind: "option-value-renamed"; name: string; option: string; from: string; to: string }
   | { kind: "option-value-removed"; name: string; option: string; value: string }
   | { kind: "option-values-reordered"; name: string; option: string }
-  /**
-   * The name of a Variant includes that of its Product, as in "T-shirt, M, Blue". Without Options,
-   * it is only the Product's.
-   */
+  /** The name of a Variant includes that of its Product, as in "T-shirt, M, Blue". */
   | {
       kind: "variant-changed";
       name: string;
@@ -97,12 +95,13 @@ export type Activity =
       to: string | null;
     }
   | { kind: "variant-added"; name: string }
-  | { kind: "variant-removed"; name: string }
+  /** With its stock, as when a Product is deleted. */
+  | { kind: "variant-removed"; name: string; stock?: number }
   | { kind: "variant-put-on-sale"; name: string }
   | { kind: "variant-taken-off-sale"; name: string }
   | { kind: "variant-image-changed"; name: string }
   | { kind: "variant-image-removed"; name: string }
-  /** Named as Variants are. */
+  /** Named like a Variant, or without Options, like the Product. */
   | {
       kind: "stock-moved";
       name: string;
@@ -118,6 +117,9 @@ function describeChange(name: string, from: string | null, to: string | null) {
   if (to === null) return `Removed the ${name}, which was ${from}`;
   return `Changed the ${name} from ${from} to ${to}`;
 }
+
+const describeLostStock = ({ stock }: { stock?: number }) =>
+  stock ? `, with a stock of ${formatCount(stock)}` : "";
 
 function describeMovement({ name, reason, quantity }: Extract<Activity, { kind: "stock-moved" }>) {
   switch (reason) {
@@ -175,7 +177,7 @@ function describe(what: Activity, person: string | null) {
     case "product-status-changed":
       return `Changed the Product Status of ${what.name} from ${productStatusNames[what.from]} to ${productStatusNames[what.to]}`;
     case "product-deleted":
-      return `Deleted the Product ${what.name}`;
+      return `Deleted the Product ${what.name}${describeLostStock(what)}`;
     case "product-image-added":
       return `Added an image to ${what.name}`;
     case "product-image-removed":
@@ -203,7 +205,7 @@ function describe(what: Activity, person: string | null) {
     case "variant-added":
       return `Added the Variant ${what.name}`;
     case "variant-removed":
-      return `Removed the Variant ${what.name}`;
+      return `Removed the Variant ${what.name}${describeLostStock(what)}`;
     case "variant-put-on-sale":
       return `Put ${what.name} on sale`;
     case "variant-taken-off-sale":

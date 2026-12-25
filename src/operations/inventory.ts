@@ -7,6 +7,7 @@ import { contains, findPage, inDirection, listViewShape, ROWS_PER_PAGE } from ".
 import { movementReasons } from "./movement-reasons";
 import { requirePermission } from "./permissions";
 import { productStatuses } from "./product-status";
+import { formatCount } from "./quantity";
 import { RefusedError } from "./refused-error";
 import type { StaffMember } from "./staff-member";
 import { thresholdInput } from "./store-settings";
@@ -24,7 +25,10 @@ import {
   variantValue,
 } from "@/server/db/schema";
 
-/** Every Variant with its stock, for a query to choose from. */
+/**
+ * Every Variant with its stock, for a query to choose from. Searching and sorting need its name, place
+ * and image here, so these follow the same rules as those that readProduct gives.
+ */
 function findStock(db: Database | Transaction) {
   const combination = db
     .select({
@@ -142,6 +146,11 @@ export async function listStock(
 /** The stock of each Variant of a Product, in no particular order. */
 export async function getProductStock({ db }: Dependencies, actor: StaffMember, productId: string) {
   requirePermission(actor, "inventory:view");
+  return readProductStock(db, productId);
+}
+
+/** For operations that need it themselves. */
+export async function readProductStock(db: Database | Transaction, productId: string) {
   const found = findStock(db);
   return db
     .select({ id: found.id, stock: found.stock, isLow: found.isLow })
@@ -208,11 +217,12 @@ export async function listMovements(
 
 const MAX_QUANTITY = 1_000_000;
 
+const quantityMessage = "Enter a quantity that is a whole number from 1 to 1000000.";
 const quantityInput = decimalInput({
   decimals: 0,
   max: MAX_QUANTITY,
-  message: "Enter a quantity that is a whole number from 1 to 1000000.",
-}).refine((quantity) => quantity > 0, "Enter a quantity that is a whole number from 1 to 1000000.");
+  message: quantityMessage,
+}).refine((quantity) => quantity > 0, quantityMessage);
 
 const differenceMessage = "Enter the difference as a whole number, such as 3 or -2.";
 const differenceInput = z
@@ -256,7 +266,7 @@ async function lockVariant(tx: Transaction, id: string) {
 function correctTo(counted: number, from: number, stock: number) {
   if (stock !== from) {
     throw new RefusedError(
-      `The stock has changed from ${from} to ${stock} since you opened this page. Reload it, check your count and try again.`,
+      `The stock has changed from ${formatCount(from)} to ${formatCount(stock)} since you opened this page. Reload it, check your count and try again.`,
     );
   }
   return { reason: "correction" as const, quantity: counted - stock };
@@ -291,7 +301,9 @@ export async function recordMovement(
     const { reason, quantity } = readMovement(movement, stock);
     if (quantity === 0) return;
     if (stock + quantity < 0) {
-      throw new RefusedError(`${name} has a stock of ${stock}, and it cannot fall below zero.`);
+      throw new RefusedError(
+        `${name} has a stock of ${formatCount(stock)}, and it cannot fall below zero.`,
+      );
     }
     await tx
       .insert(stockMovement)
@@ -314,12 +326,13 @@ export async function changeThreshold(
   requirePermission(actor, "inventory:manage");
   const { lowStockThreshold: to } = thresholdChanges.parse(input);
   await db.transaction(async (tx) => {
-    const { name, lowStockThreshold: from } = await lockVariant(tx, variantId);
+    const { name, productName, lowStockThreshold: from } = await lockVariant(tx, variantId);
     if (to === undefined || to === from) return;
     await tx.update(variant).set({ lowStockThreshold: to }).where(eq(variant.id, variantId));
     const write = (threshold: number | null) => (threshold === null ? null : String(threshold));
     await recordActivity({ db: tx, clock }, actor, {
-      kind: "variant-changed",
+      // Without Options, a Product is said to have changed itself.
+      kind: name === productName ? "product-changed" : "variant-changed",
       name,
       detail: "lowStockThreshold",
       from: write(from),

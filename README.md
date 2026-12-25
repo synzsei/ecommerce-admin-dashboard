@@ -163,9 +163,10 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   the Store's own currency or time zone, so never format either in another way.
 - `src/operations/list-view.ts`: what the lists in tables have in common. An operation behind one takes
   its search, filters, sorting and page as input, and returns one page of 25 rows. Begin its input with
-  `listViewShape`, as `categories.ts` does.
+  `listViewShape`, as `categories.ts` does, or for one that cannot be searched, with the rest of its parts.
 - `src/operations/products.ts`: Products. Every Product has at least one Variant, which has the SKU and
-  prices. One without Options has exactly one, which pages never mention. The `order_line` table exists
+  prices. One without Options has exactly one, which pages about Products never mention;
+  the Inventory lists it under the Product's name. The `order_line` table exists
   only so that what has been ordered cannot be deleted; nothing fills it yet.
 - `src/operations/variants.ts`: Options, and the Variants they make. `changeOptions` takes all Options of
   a Product as they should be; `planVariants` in `combinations.ts` decides which Variants stay, go and

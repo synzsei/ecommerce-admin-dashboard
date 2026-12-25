@@ -7,6 +7,7 @@ import { readListView } from "@/app/list-view";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { DataTable } from "@/components/data-table";
 import { PageHeadline } from "@/components/page-headline";
+import { StockCount } from "@/components/stock-count";
 import { TextField } from "@/components/text-field";
 import { getStore } from "@/operations/get-store";
 import { getStock, listMovements, movementViewInput } from "@/operations/inventory";
@@ -19,7 +20,6 @@ import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../../not-allowed";
 import { saveThreshold } from "../actions";
 import { MovementForm } from "../movement-form";
-import { StockCount } from "../stock-count";
 
 /** Looked up once per request, for the title and the page. */
 const findStock = cache(async (id: string) => {

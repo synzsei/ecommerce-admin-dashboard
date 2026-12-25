@@ -70,7 +70,7 @@ export function VariantTable({ product, currency, canChange, stock }: VariantTab
                   header: "Stock",
                   kind: "number" as const,
                   cell: ({ id, name }: Product["variants"][number]) => (
-                    <StockLink stock={stock.find((found) => found.id === id)} name={name} />
+                    <StockLink variant={stock.find((found) => found.id === id)} name={name} />
                   ),
                 },
               ]

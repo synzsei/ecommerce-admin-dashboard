@@ -92,7 +92,7 @@ export default async function ProductPage({ params }: PageProps<"/products/[id]"
         {onlyStock && (
           <Card title="Stock" className="sm:col-span-2 lg:col-span-1">
             <CardFigure>
-              <StockLink stock={onlyStock} name={product.name} />
+              <StockLink variant={onlyStock} name={product.name} />
             </CardFigure>
           </Card>
         )}

@@ -7,6 +7,7 @@ import { Card } from "@/components/card";
 import { DataTable } from "@/components/data-table";
 import { IconPill, PageHeadline } from "@/components/page-headline";
 import { ProductImage } from "@/components/product-image";
+import { StockCount } from "@/components/stock-count";
 import { listStock, stockViewInput, type ListedStock } from "@/operations/inventory";
 import { isAllowed } from "@/operations/permissions";
 import { productStatuses, productStatusNames } from "@/operations/product-status";
@@ -14,7 +15,6 @@ import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
 import { MovementDialog } from "./movement-dialog";
-import { StockCount } from "./stock-count";
 
 export const metadata: Metadata = { title: "Inventory" };
 
