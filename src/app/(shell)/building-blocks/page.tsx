@@ -2,6 +2,7 @@ import { Blocks, Palette } from "lucide-react";
 import type { Metadata } from "next";
 import { z } from "zod";
 import { readListView } from "@/app/list-view";
+import { ActivityList } from "@/components/activity-list";
 import { Avatar } from "@/components/avatar";
 import { Button, buttonStyle } from "@/components/button";
 import { BentoGrid, Card, CardFigure } from "@/components/card";
@@ -179,6 +180,25 @@ export default async function BuildingBlocksPage() {
             details={[
               { term: "Name", value: "Sample" },
               { term: "Several lines", value: "The first\nThe second" },
+            ]}
+          />
+        </Card>
+        <Card title="Activity list" className="sm:col-span-2">
+          <ActivityList
+            timeZone="UTC"
+            entries={[
+              {
+                id: 1,
+                at: new Date("2026-03-10T09:00:00Z"),
+                by: "Sample",
+                description: "Changed something",
+              },
+              {
+                id: 2,
+                at: new Date("2026-03-11T16:30:00Z"),
+                by: "Sample",
+                description: "Changed something else",
+              },
             ]}
           />
         </Card>

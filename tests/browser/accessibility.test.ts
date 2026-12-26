@@ -241,6 +241,35 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page);
     });
 
+    test("an Order's page is accessible at every step, and so is shipping several", async ({
+      page,
+      addStaff,
+      addProducts,
+      findVariants,
+      order,
+    }) => {
+      const word = await addProducts(1);
+      const number = await order((await findVariants(word))[0]!.id);
+      await arriveAs(page, await addStaff({ role: "manager" }));
+      await page.goto(`/orders/${number}`);
+      await page.getByRole("button", { name: "Correct the address" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await expectAccessible(page);
+      await page.keyboard.press("Escape");
+
+      await page.getByRole("button", { name: "Mark Shipped" }).click();
+      await expect(page.getByText("The Order is now Shipped.")).toBeFocused();
+      await page.getByRole("button", { name: "Record payment" }).click();
+      await expect(page.getByText("The payment was recorded.")).toBeFocused();
+      await expectAccessible(page);
+
+      await page.goto(`/orders?search=%23${number}`);
+      await page.getByRole("checkbox", { name: `Select Order #${number}` }).check();
+      await page.getByRole("button", { name: "Mark selected Shipped" }).click();
+      await expect(page.getByText(`Order #${number} is already Shipped.`)).toBeFocused();
+      await expectAccessible(page);
+    });
+
     for (const preset of themePresets) {
       test(`every page is accessible in ${preset}`, async ({ page, addStaff }) => {
         test.slow();
