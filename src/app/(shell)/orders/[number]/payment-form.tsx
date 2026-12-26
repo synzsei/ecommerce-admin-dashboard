@@ -18,7 +18,7 @@ export function PaymentForm({ number, isUnpaid }: PaymentFormProps) {
         <>
           <p>
             Record the payment once the Store has the money. This does not collect any: it only
-            notes that it was paid.
+            notes that it was paid. Sales count from the day it is recorded.
           </p>
           <div>
             <Button

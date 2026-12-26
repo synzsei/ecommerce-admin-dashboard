@@ -361,7 +361,7 @@ export const order = pgTable(
     /** Where it goes, which is not always where the Customer lives. */
     address: text(),
     paymentStatus: paymentStatus().notNull().default("unpaid"),
-    /** When its payment was recorded, which is when it counts as a sale. Stays after a Refund. */
+    /** When its payment was recorded, from which it counts towards Gross Sales. Stays after a Refund. */
     paidAt: moment(),
     fulfillmentStatus: fulfillmentStatus().notNull().default("unfulfilled"),
     /** Who delivers it, and what they call it. Known at the earliest once it is shipped. */

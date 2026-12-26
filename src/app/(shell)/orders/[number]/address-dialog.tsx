@@ -7,7 +7,7 @@ import { Button } from "@/components/button";
 import { ChangeMessage } from "@/components/change-message";
 import { Dialog, DialogClose } from "@/components/dialog";
 import { TextAreaField } from "@/components/text-area-field";
-import { saveOrder } from "./actions";
+import { saveAddress } from "./actions";
 
 type AddressDialogProps = { number: number; address: string };
 
@@ -29,7 +29,7 @@ export function AddressDialog({ number, address }: AddressDialogProps) {
           <EditForm
             what="address"
             saved={{ address }}
-            onSave={saveOrder.bind(null, number)}
+            onSave={saveAddress.bind(null, number)}
             onDone={() => {
               setIsOpen(false);
               tell("Saved the shipping address.");

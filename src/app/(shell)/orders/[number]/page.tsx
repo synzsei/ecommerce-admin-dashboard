@@ -22,7 +22,7 @@ import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../../not-allowed";
 import { OrderAmounts } from "../order-amounts";
 import { FulfillmentStatusLabel, PaymentStatusLabel } from "../order-status-labels";
-import { saveOrder } from "./actions";
+import { saveNotes } from "./actions";
 import { AddressDialog } from "./address-dialog";
 import { PaymentForm } from "./payment-form";
 import { ShippingForm } from "./shipping-form";
@@ -162,7 +162,7 @@ export default async function OrderPage({ params }: PageProps<"/orders/[number]"
             <EditForm
               what="notes"
               saved={{ notes: order.notes ?? "" }}
-              onSave={saveOrder.bind(null, number)}
+              onSave={saveNotes.bind(null, number, order.notes ?? "")}
             >
               <TextAreaField
                 label="Notes for colleagues"

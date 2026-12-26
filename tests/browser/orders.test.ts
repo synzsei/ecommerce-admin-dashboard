@@ -366,10 +366,41 @@ test("a correction of the address that comes too late is explained, and not lost
 
   await expect(
     page.getByText(
-      `The shipping address can no longer change, because Order #${number} is already Shipped.`,
+      `The shipping address can no longer change. Order #${number} is already Shipped.`,
     ),
   ).toBeFocused();
   await expect(page.getByLabel("Shipping address")).toHaveValue("2 Oak Lane");
+});
+
+test("what was typed stays when a colleague was faster", async ({
+  page,
+  addStaff,
+  addProducts,
+  findVariants,
+  order,
+  openOnAnotherDevice,
+}) => {
+  const word = await addProducts(1);
+  const number = await order((await findVariants(word))[0]!.id);
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/orders/${number}`);
+  const colleague = await openOnAnotherDevice();
+  await arriveAs(colleague, await addStaff({ role: "manager" }));
+  await colleague.goto(`/orders/${number}`);
+  await colleague.getByLabel("Notes for colleagues").fill("Leave with the neighbor.");
+  await colleague.getByRole("button", { name: "Save notes" }).click();
+  await expect(colleague.getByText("Saved the notes.")).toBeVisible();
+  await colleague.getByRole("button", { name: "Mark Shipped" }).click();
+  await expect(colleague.getByText("The Order is now Shipped.")).toBeVisible();
+
+  await page.getByLabel("Notes for colleagues").fill("Call first.");
+  await page.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByText("The notes have changed since you opened this page.")).toBeFocused();
+  await expect(page.getByLabel("Notes for colleagues")).toHaveValue("Call first.");
+  await page.getByLabel("Tracking number").fill("1Z999");
+  await page.getByRole("button", { name: "Mark Shipped" }).click();
+  await expect(page.getByText(`Order #${number} is already Shipped.`)).toBeFocused();
+  await expect(page.getByLabel("Tracking number")).toHaveValue("1Z999");
 });
 
 test("Support ships several Orders at once from the list, but records no payment", async ({

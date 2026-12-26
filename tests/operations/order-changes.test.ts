@@ -3,8 +3,9 @@ import { listActivity, listOrderActivity } from "@/operations/activity";
 import { getCustomer } from "@/operations/customers";
 import type { Dependencies } from "@/operations/dependencies";
 import {
-  changeOrder,
-  changeShipment,
+  changeNotes,
+  changeTracking,
+  correctAddress,
   deliverOrder,
   markOrderPaid,
   shipOrder,
@@ -154,8 +155,8 @@ test("a carrier and tracking number can follow after shipping, but not come befo
   const ada = await setUpFernway(dependencies);
   const support = await join(dependencies, ada, "support");
   const number = await placeOrder(dependencies, ada);
-  const change = (input: Parameters<typeof changeShipment>[3]) =>
-    changeShipment(dependencies, support, number, input);
+  const change = (input: Parameters<typeof changeTracking>[3]) =>
+    changeTracking(dependencies, support, number, input);
 
   await expect(change({ carrier: "UPS" })).rejects.toThrow("Order #1001 has not been shipped yet.");
   await shipOrder(dependencies, support, number, nothingYet);
@@ -195,7 +196,7 @@ test("a Manager corrects the address until the Order ships", async ({ dependenci
   const manager = await join(dependencies, ada, "manager");
   const number = await placeOrder(dependencies, ada);
   const { customer } = (await getOrder(dependencies, ada, number))!;
-  const correct = (address: string) => changeOrder(dependencies, manager, number, { address });
+  const correct = (address: string) => correctAddress(dependencies, manager, number, address);
 
   await correct(" 2 Oak Lane\r\nSalem ");
   await expect(correct("x".repeat(501))).rejects.toThrow(
@@ -204,10 +205,12 @@ test("a Manager corrects the address until the Order ships", async ({ dependenci
   await shipOrder(dependencies, manager, number, nothingYet);
   await expect(correct("3 Elm Street")).rejects.toThrow(RefusedError);
   await expect(correct("3 Elm Street")).rejects.toThrow(
-    "The shipping address can no longer change, because Order #1001 is already Shipped.",
+    "The shipping address can no longer change. Order #1001 is already Shipped.",
   );
   await deliverOrder(dependencies, manager, number);
-  await expect(correct("")).rejects.toThrow("because Order #1001 is already Delivered.");
+  await expect(correct("")).rejects.toThrow(
+    "can no longer change. Order #1001 is already Delivered.",
+  );
 
   expect(await getOrder(dependencies, manager, number)).toMatchObject({
     address: "2 Oak Lane\nSalem",
@@ -227,7 +230,7 @@ test("an address that is corrected just as the Order ships is either in time or 
   for (const number of numbers) {
     const [shipping, correcting] = await Promise.allSettled([
       shipOrder(dependencies, ada, number, nothingYet),
-      changeOrder(dependencies, ada, number, { address: "2 Oak Lane" }),
+      correctAddress(dependencies, ada, number, "2 Oak Lane"),
     ]);
 
     expect(shipping.status).toBe("fulfilled");
@@ -239,14 +242,17 @@ test("an address that is corrected just as the Order ships is either in time or 
   }
 });
 
-test("a Manager keeps internal notes on an Order, whatever its status, and Support reads them", async ({
+test("a Manager keeps internal notes on an Order, also once it is Delivered, and Support reads them", async ({
   dependencies,
 }) => {
   const ada = await setUpFernway(dependencies);
   const manager = await join(dependencies, ada, "manager");
   const support = await join(dependencies, ada, "support");
   const number = await placeOrder(dependencies, ada);
-  const note = (notes: string) => changeOrder(dependencies, manager, number, { notes });
+  const note = async (to: string) => {
+    const { notes } = (await getOrder(dependencies, manager, number))!;
+    await changeNotes(dependencies, manager, number, { from: notes ?? "", to });
+  };
   expect(await getOrder(dependencies, support, number)).toMatchObject({ notes: null });
 
   await note("Call before delivery.\r\nRings twice.");
@@ -265,17 +271,42 @@ test("a Manager keeps internal notes on an Order, whatever its status, and Suppo
   expect(await getOrder(dependencies, support, number)).toMatchObject({ notes: null });
 });
 
+test("notes never replace what a colleague has written in the meantime", async ({
+  dependencies,
+}) => {
+  const ada = await setUpFernway(dependencies);
+  const manager = await join(dependencies, ada, "manager");
+  const number = await placeOrder(dependencies, ada);
+  const note = (actor: StaffMember, from: string, to: string) =>
+    changeNotes(dependencies, actor, number, { from, to });
+
+  await note(ada, "", "Leave with the neighbor.");
+  await expect(note(manager, "", "Call first.")).rejects.toThrow(RefusedError);
+  await expect(note(manager, "", "Call first.")).rejects.toThrow(
+    "The notes have changed since you opened this page. Copy yours, reload it and add them again.",
+  );
+  expect(await getOrder(dependencies, ada, number)).toMatchObject({
+    notes: "Leave with the neighbor.",
+  });
+
+  // Saving the same again is no conflict, as when the answer to an earlier attempt got lost.
+  await note(ada, "", "Leave with the neighbor.");
+  await note(manager, "Leave with the neighbor.", "Leave with the neighbor.\r\nCall first.");
+  await note(ada, "Leave with the neighbor.\nCall first.", "Call first.");
+  expect(await getOrder(dependencies, ada, number)).toMatchObject({ notes: "Call first." });
+});
+
 test("Support can neither correct the address nor change the notes", async ({ dependencies }) => {
   const ada = await setUpFernway(dependencies);
   const support = await join(dependencies, ada, "support");
   const number = await placeOrder(dependencies, ada);
   const before = await getOrder(dependencies, ada, number);
 
-  for (const input of [{ address: "2 Oak Lane" }, { notes: "Fragile" }]) {
-    await expect(changeOrder(dependencies, support, number, input)).rejects.toThrow(
-      NotAllowedError,
-    );
-  }
+  await expect(correctAddress(dependencies, support, number, "2 Oak Lane")).rejects.toThrow(
+    NotAllowedError,
+  );
+  const notes = { from: "", to: "Fragile" };
+  await expect(changeNotes(dependencies, support, number, notes)).rejects.toThrow(NotAllowedError);
 
   expect(await getOrder(dependencies, ada, number)).toEqual(before);
 });
@@ -289,9 +320,9 @@ test("the Order Lines and amounts stay as they are, even if something else is as
   // As a request that did not come from the page could have.
   const more = { lines: [], tax: 0, shippingFee: "0", price: "1", quantity: "5" };
 
-  await changeOrder(dependencies, ada, number, { address: "2 Oak Lane", ...more });
+  await changeNotes(dependencies, ada, number, { from: "", to: "Fragile", ...more });
   await shipOrder(dependencies, ada, number, { ...nothingYet, ...more });
-  await changeShipment(dependencies, ada, number, { carrier: "UPS", ...more });
+  await changeTracking(dependencies, ada, number, { carrier: "UPS", ...more });
   await markOrderPaid(dependencies, ada, number);
   await deliverOrder(dependencies, ada, number);
 

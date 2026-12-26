@@ -2,22 +2,18 @@
 
 import { makeChange } from "@/app/make-change";
 import {
-  changeOrder,
-  changeShipment,
+  changeNotes,
+  changeTracking,
+  correctAddress,
   deliverOrder,
   markOrderPaid,
   shipOrder,
-  type OrderChangeInput,
-  type ShipmentInput,
+  type TrackingInput,
 } from "@/operations/order-changes";
 import { getDependencies } from "@/server/dependencies";
 
 export async function recordPayment(number: number) {
   return makeChange((actor) => markOrderPaid(getDependencies(), actor, number));
-}
-
-export async function ship(number: number, shipment: ShipmentInput) {
-  return makeChange((actor) => shipOrder(getDependencies(), actor, number, shipment));
 }
 
 export async function deliver(number: number) {
@@ -27,13 +23,28 @@ export async function deliver(number: number) {
 /** What was typed stays after a refusal, also if it can no longer be saved. */
 const keepsForm = { refreshesAfterRefusal: false };
 
-export async function saveShipment(number: number, changes: Partial<ShipmentInput>) {
+export async function ship(number: number, tracking: TrackingInput) {
+  return makeChange((actor) => shipOrder(getDependencies(), actor, number, tracking), keepsForm);
+}
+
+export async function saveTracking(number: number, changes: Partial<TrackingInput>) {
   return makeChange(
-    (actor) => changeShipment(getDependencies(), actor, number, changes),
+    (actor) => changeTracking(getDependencies(), actor, number, changes),
     keepsForm,
   );
 }
 
-export async function saveOrder(number: number, changes: OrderChangeInput) {
-  return makeChange((actor) => changeOrder(getDependencies(), actor, number, changes), keepsForm);
+/** Without an address if it was not edited, and then there is nothing to do. */
+export async function saveAddress(number: number, { address }: { address?: string }) {
+  return makeChange(async (actor) => {
+    if (address !== undefined) await correctAddress(getDependencies(), actor, number, address);
+  }, keepsForm);
+}
+
+/** Takes the notes that the form started with too. Without others, there is nothing to do. */
+export async function saveNotes(number: number, from: string, { notes }: { notes?: string }) {
+  return makeChange(async (actor) => {
+    if (notes === undefined) return;
+    await changeNotes(getDependencies(), actor, number, { from, to: notes });
+  }, keepsForm);
 }

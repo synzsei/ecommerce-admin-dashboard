@@ -60,7 +60,6 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
       )}
       <Card title="Orders">
         <ChangeArea>
-          {" "}
           <DataTable
             names={orderNames}
             isWide
@@ -76,7 +75,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
                 : "They will be listed here once someone creates them."
             }
           />
-        </ChangeArea>{" "}
+        </ChangeArea>
         <p className="text-muted-foreground">
           Days and times are in {describeTimeZone(store.timeZone)}.
         </p>

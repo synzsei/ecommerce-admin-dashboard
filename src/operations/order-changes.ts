@@ -29,6 +29,8 @@ const lockOrders = (tx: Transaction, numbers: number[]) =>
 type LockedOrder = Awaited<ReturnType<typeof lockOrders>>[number];
 
 const nameOrder = (number: number) => `Order ${formatOrderNumber(number)}`;
+const explainAlready = (number: number, status: string) =>
+  `${nameOrder(number)} is already ${status}.`;
 const explainAbsence = (number: number) => `${nameOrder(number)} does not exist.`;
 
 /** What to save of an Order, and what to say of it in the Activity Log. */
@@ -60,9 +62,7 @@ export async function markOrderPaid(
   requirePermission(actor, "orders:mark-paid");
   await changeOne(dependencies, actor, number, ({ paymentStatus }) => {
     if (paymentStatus !== "unpaid") {
-      throw new RefusedError(
-        `${nameOrder(number)} is already ${paymentStatusNames[paymentStatus]}.`,
-      );
+      throw new RefusedError(explainAlready(number, paymentStatusNames[paymentStatus]));
     }
     return {
       values: { paymentStatus: "paid", paidAt: dependencies.clock.now() },
@@ -72,7 +72,7 @@ export async function markOrderPaid(
 }
 
 /** As typed into a form. Either can be left blank, and follow later. */
-const shipmentInput = z.object({
+const trackingInput = z.object({
   carrier: optional(
     tidyText.pipe(z.string().max(60, "Use at most 60 characters for the carrier.")),
   ),
@@ -81,14 +81,14 @@ const shipmentInput = z.object({
   ),
 });
 
-export type ShipmentInput = z.input<typeof shipmentInput>;
+export type TrackingInput = z.input<typeof trackingInput>;
 
-const shipmentChanges = shipmentInput.partial();
+const trackingChanges = trackingInput.partial();
 
 /** Why an Order cannot be shipped, if it cannot. Whether it is paid does not matter. */
 function explainWhyNotShippable({ number, fulfillmentStatus }: LockedOrder) {
   if (fulfillmentStatus === "unfulfilled") return undefined;
-  return `${nameOrder(number)} is already ${fulfillmentStatusNames[fulfillmentStatus]}.`;
+  return explainAlready(number, fulfillmentStatusNames[fulfillmentStatus]);
 }
 
 /** Marks an Order shipped, as a whole. */
@@ -96,15 +96,15 @@ export async function shipOrder(
   dependencies: Dependencies,
   actor: StaffMember,
   number: number,
-  input: ShipmentInput,
+  input: TrackingInput,
 ) {
   requirePermission(actor, "orders:fulfill");
-  const shipment = shipmentInput.parse(input);
+  const tracking = trackingInput.parse(input);
   await changeOne(dependencies, actor, number, (found) => {
     const problem = explainWhyNotShippable(found);
     if (problem) throw new RefusedError(problem);
     return {
-      values: { fulfillmentStatus: "shipped", ...shipment },
+      values: { fulfillmentStatus: "shipped", ...tracking },
       done: [{ kind: "order-shipped", number }],
     };
   });
@@ -154,7 +154,7 @@ export async function deliverOrder(dependencies: Dependencies, actor: StaffMembe
       );
     }
     if (fulfillmentStatus === "delivered") {
-      throw new RefusedError(`${nameOrder(number)} is already Delivered.`);
+      throw new RefusedError(explainAlready(number, fulfillmentStatusNames.delivered));
     }
     return {
       values: { fulfillmentStatus: "delivered" },
@@ -180,14 +180,14 @@ function changeDetails(
 }
 
 /** Changes who delivers an Order and its tracking number. What is left out stays as it is. */
-export async function changeShipment(
+export async function changeTracking(
   dependencies: Dependencies,
   actor: StaffMember,
   number: number,
-  input: Partial<ShipmentInput>,
+  input: Partial<TrackingInput>,
 ) {
   requirePermission(actor, "orders:fulfill");
-  const changes = shipmentChanges.parse(input);
+  const changes = trackingChanges.parse(input);
   await changeOne(dependencies, actor, number, (found) => {
     if (found.fulfillmentStatus === "unfulfilled") {
       throw new RefusedError(`${nameOrder(number)} has not been shipped yet.`);
@@ -196,39 +196,53 @@ export async function changeShipment(
   });
 }
 
-/** As typed into a form. */
-const orderChanges = z
-  .object({
-    address: addressInput,
-    notes: optional(
-      linesOfText.pipe(z.string().max(5000, "Use at most 5000 characters for the notes.")),
-    ),
-  })
-  .partial();
-
-export type OrderChangeInput = z.input<typeof orderChanges>;
-
-/**
- * Corrects where an Order goes, which only works until it is shipped, and changes its internal
- * notes. What is left out stays as it is.
- */
-export async function changeOrder(
+/** Corrects where an Order goes, as typed into a form, which only works until it is shipped. */
+export async function correctAddress(
   dependencies: Dependencies,
   actor: StaffMember,
   number: number,
-  input: OrderChangeInput,
+  input: string,
 ) {
   requirePermission(actor, "orders:edit");
-  const changes = orderChanges.parse(input);
+  const address = addressInput.parse(input);
   await changeOne(dependencies, actor, number, (found) => {
-    const { fulfillmentStatus } = found;
-    const isRedirected = changes.address !== undefined && changes.address !== found.address;
-    if (isRedirected && fulfillmentStatus !== "unfulfilled") {
-      const status = fulfillmentStatusNames[fulfillmentStatus];
+    const problem = explainWhyNotShippable(found);
+    if (problem && address !== found.address) {
+      throw new RefusedError(`The shipping address can no longer change. ${problem}`);
+    }
+    return changeDetails(found, { address });
+  });
+}
+
+const notesInput = optional(
+  linesOfText.pipe(z.string().max(5000, "Use at most 5000 characters for the notes.")),
+);
+
+/** As typed into a form. */
+const notesChange = z.object({
+  /** What they were when whoever changes them saw them. */
+  from: notesInput,
+  to: notesInput,
+});
+
+/**
+ * Changes the internal notes on an Order. Refused if someone else has changed them in the meantime,
+ * because what they wrote would be lost for good.
+ */
+export async function changeNotes(
+  dependencies: Dependencies,
+  actor: StaffMember,
+  number: number,
+  input: z.input<typeof notesChange>,
+) {
+  requirePermission(actor, "orders:edit");
+  const { from, to } = notesChange.parse(input);
+  await changeOne(dependencies, actor, number, (found) => {
+    if (found.notes !== from && found.notes !== to) {
       throw new RefusedError(
-        `The shipping address can no longer change, because ${nameOrder(number)} is already ${status}.`,
+        "The notes have changed since you opened this page. Copy yours, reload it and add them again.",
       );
     }
-    return changeDetails(found, changes);
+    return changeDetails(found, { notes: to });
   });
 }
