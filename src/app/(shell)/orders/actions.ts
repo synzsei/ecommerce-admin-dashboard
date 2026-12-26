@@ -9,6 +9,7 @@ import {
   type Customer,
   type CustomerInput,
 } from "@/operations/customers";
+import { shipOrders } from "@/operations/order-changes";
 import { formatOrderNumber } from "@/operations/order-totals";
 import {
   AlreadyPlacedError,
@@ -68,4 +69,15 @@ export async function addCustomer(input: CustomerInput): Promise<AddCustomerOutc
     }
   });
   return { ...outcome, ...done };
+}
+
+/** Which Orders were shipped, and why each of the others was not. */
+export type ShipOutcome = Outcome & Partial<Awaited<ReturnType<typeof shipOrders>>>;
+
+export async function shipSelected(numbers: number[]): Promise<ShipOutcome> {
+  let result: ShipOutcome = {};
+  const outcome = await makeChange(async (actor) => {
+    result = await shipOrders(getDependencies(), actor, numbers);
+  });
+  return { ...outcome, ...result };
 }

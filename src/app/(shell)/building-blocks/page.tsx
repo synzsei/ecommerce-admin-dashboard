@@ -8,6 +8,7 @@ import { BentoGrid, Card, CardFigure } from "@/components/card";
 import { ChangeMessage } from "@/components/change-message";
 import { Checkbox } from "@/components/checkbox";
 import { DataTable, Table } from "@/components/data-table";
+import { ActivityList } from "@/components/activity-list";
 import { DetailList } from "@/components/detail-list";
 import { NewPasswordField } from "@/components/new-password-field";
 import { IconPill, PageHeadline } from "@/components/page-headline";
@@ -179,6 +180,25 @@ export default async function BuildingBlocksPage() {
             details={[
               { term: "Name", value: "Sample" },
               { term: "Several lines", value: "The first\nThe second" },
+            ]}
+          />
+        </Card>
+        <Card title="Activity list" className="sm:col-span-2">
+          <ActivityList
+            timeZone="UTC"
+            entries={[
+              {
+                id: 1,
+                at: new Date("2026-03-10T09:00:00Z"),
+                by: "Sample",
+                description: "Changed something",
+              },
+              {
+                id: 2,
+                at: new Date("2026-03-11T16:30:00Z"),
+                by: "Sample",
+                description: "Changed something else",
+              },
             ]}
           />
         </Card>

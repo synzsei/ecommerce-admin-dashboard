@@ -185,6 +185,11 @@ All of these run on every push ([checks.yml](.github/workflows/checks.yml)).
   to, and the page uses it too, to show that beforehand, with the tax rate, fee and currency from
   `getOrderTerms`. Whatever may try again after a lost answer sends the same `draftId` each time, so that
   the Order is placed only once.
+- `src/operations/order-changes.ts`: what can change about an Order once it is placed: its payment, how far it
+  is, its carrier and tracking number, its internal notes, and until it is shipped, its address. Payment Status and
+  Fulfillment Status never depend on each other. Each change locks the Order first. `paidAt` is when a payment was
+  recorded, from which sales count. The page of an Order shows what happened to it with `listOrderActivity`, which
+  finds the entries of the Activity Log that have its `number`, so give every new kind about an Order one.
 - `src/operations/store-days.ts`: filters by day, which begin and end with the day in the Store's time zone.
 - `src/operations/product-images.ts`: the images of a Product, at most eight, of which the first is the
   main one. A Variant without an image of its own shows that; its `image` in `getProduct` is always the

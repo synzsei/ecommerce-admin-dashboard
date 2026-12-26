@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Form from "next/form";
 import Link from "next/link";
 import type { z } from "zod";
+import { ActivityList } from "@/components/activity-list";
 import { Button, buttonStyle } from "@/components/button";
 import { Card } from "@/components/card";
 import { IconPill, PageHeadline } from "@/components/page-headline";
@@ -16,7 +17,7 @@ import {
 } from "@/operations/activity";
 import { getStore } from "@/operations/get-store";
 import { isAllowed } from "@/operations/permissions";
-import { describeTimeZone, formatMoment } from "@/operations/time-zone";
+import { describeTimeZone } from "@/operations/time-zone";
 import { requireActingStaffMember } from "@/server/acting-staff-member";
 import { getDependencies } from "@/server/dependencies";
 import { NotAllowed } from "../not-allowed";
@@ -90,24 +91,7 @@ export default async function ActivityPage({
         {entries.length === 0 && (
           <p>{isNarrowed || page > 1 ? "Nothing matches." : "Nothing has been changed yet."}</p>
         )}
-        {entries.length > 0 && (
-          <ul className="flex flex-col">
-            {entries.map(({ id, at, by, description }) => (
-              <li
-                key={id}
-                className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-border py-4 first:border-t-0"
-              >
-                <div className="min-w-0 flex-1 basis-60 wrap-anywhere">
-                  <p className="font-medium">{description}</p>
-                  <p className="text-muted-foreground">by {by}</p>
-                </div>
-                <time dateTime={at.toISOString()} className="text-muted-foreground">
-                  {formatMoment(at, timeZone)}
-                </time>
-              </li>
-            ))}
-          </ul>
-        )}
+        {entries.length > 0 && <ActivityList entries={entries} timeZone={timeZone} />}
         <div className="flex flex-wrap gap-2 empty:hidden">
           {page > 1 && (
             <Link href={linkTo(filter, page - 1)} className={buttonStyle("secondary")}>

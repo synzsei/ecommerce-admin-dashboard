@@ -361,7 +361,14 @@ export const order = pgTable(
     /** Where it goes, which is not always where the Customer lives. */
     address: text(),
     paymentStatus: paymentStatus().notNull().default("unpaid"),
+    /** When its payment was recorded, which is when it counts as a sale. Stays after a Refund. */
+    paidAt: moment(),
     fulfillmentStatus: fulfillmentStatus().notNull().default("unfulfilled"),
+    /** Who delivers it, and what they call it. Known at the earliest once it is shipped. */
+    carrier: text(),
+    trackingNumber: text(),
+    /** For Staff Members only. */
+    notes: text(),
     /** In thousandths of a percent, as in the Store. */
     taxRate: integer().notNull(),
     tax: cents().notNull(),
@@ -369,7 +376,14 @@ export const order = pgTable(
     /** Which draft it was placed from, if that has an id, so that it is only placed once. */
     draftId: text().unique(),
   },
-  (table) => [index().on(table.customerId), index().on(table.placedAt)],
+  (table) => [
+    index().on(table.customerId),
+    index().on(table.placedAt),
+    check(
+      "order_has_its_day_of_payment",
+      sql`(${table.paymentStatus} = 'unpaid') = (${table.paidAt} is null)`,
+    ),
+  ],
 );
 
 /** What was ordered of a Variant, which is why that can never be deleted. */
@@ -446,5 +460,9 @@ export const activity = pgTable(
       .references(() => staffMember.id),
     what: jsonb().$type<Activity>().notNull(),
   },
-  (table) => [index().on(table.at)],
+  (table) => [
+    index().on(table.at),
+    // For what happened to one Order.
+    index("activity_order_number_index").on(sql`(${table.what} ->> 'number')`),
+  ],
 );

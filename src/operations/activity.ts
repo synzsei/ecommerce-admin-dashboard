@@ -12,7 +12,7 @@ import { RefusedError } from "./refused-error";
 import { roleNames, type Role } from "./roles";
 import type { StaffMember } from "./staff-member";
 import { dayInput, isWithinDays } from "./store-days";
-import type { Transaction } from "@/server/db/database";
+import type { Database, Transaction } from "@/server/db/database";
 import { activity, customer, staffMember } from "@/server/db/schema";
 
 /** The Store Settings that are typed or chosen, as entries call them. */
@@ -50,6 +50,15 @@ const customerDetailNames = {
 };
 type CustomerDetail = keyof typeof customerDetailNames;
 export const customerDetails = Object.keys(customerDetailNames) as CustomerDetail[];
+
+/** What can change about an Order once it is placed, besides how far it is, as entries call it. */
+const orderDetailNames = {
+  address: "shipping address",
+  notes: "internal notes",
+  carrier: "carrier",
+  trackingNumber: "tracking number",
+};
+export type OrderDetail = keyof typeof orderDetailNames;
 
 /**
  * Everything the Activity Log can hold. Entries stay as they were written, so a kind that was ever
@@ -124,7 +133,12 @@ export type Activity =
   | { kind: "customer-created"; customerId: string }
   /** Without what it was or became, which would stay here once the Customer is Anonymized. */
   | { kind: "customer-changed"; customerId: string; detail: CustomerDetail }
-  | { kind: "order-created"; number: number; customerId: string };
+  | { kind: "order-created"; number: number; customerId: string }
+  | { kind: "order-paid"; number: number }
+  | { kind: "order-shipped"; number: number }
+  | { kind: "order-delivered"; number: number }
+  /** Without what it was or became, for the same reason as with a Customer. */
+  | { kind: "order-changed"; number: number; detail: OrderDetail };
 
 const list = new Intl.ListFormat("en");
 
@@ -238,6 +252,14 @@ function describe(what: Activity, person: string | null) {
       return `Changed the ${customerDetailNames[what.detail]} of the Customer ${person}`;
     case "order-created":
       return `Created Order ${formatOrderNumber(what.number)} for ${person}`;
+    case "order-paid":
+      return `Recorded the payment of Order ${formatOrderNumber(what.number)}`;
+    case "order-shipped":
+      return `Marked Order ${formatOrderNumber(what.number)} Shipped`;
+    case "order-delivered":
+      return `Marked Order ${formatOrderNumber(what.number)} Delivered`;
+    case "order-changed":
+      return `Changed the ${orderDetailNames[what.detail]} of Order ${formatOrderNumber(what.number)}`;
   }
 }
 
@@ -278,17 +300,10 @@ export const activityFilterInput = z.object({
 
 export type ActivityFilter = z.infer<typeof activityFilterInput>;
 
-/** What Staff Members changed, the latest first. */
-export async function listActivity(
-  { db }: Dependencies,
-  actor: StaffMember,
-  filter: ActivityFilter = {},
-) {
-  requirePermission(actor, "activity:view");
-  const { staffMemberId, from, to, page = 1 } = activityFilterInput.parse(filter);
-  const { timeZone } = await readStore(db);
+/** The entries, each with whom it is by and about. */
+function selectEntries(db: Database) {
   const person = alias(staffMember, "person");
-  const found = await db
+  return db
     .select({
       id: activity.id,
       at: activity.at,
@@ -299,7 +314,28 @@ export async function listActivity(
     .from(activity)
     .innerJoin(staffMember, eq(staffMember.id, activity.staffMemberId))
     .leftJoin(person, eq(person.id, sql`${activity.what} ->> 'staffMemberId'`))
-    .leftJoin(customer, eq(customer.id, sql`${activity.what} ->> 'customerId'`))
+    .leftJoin(customer, eq(customer.id, sql`${activity.what} ->> 'customerId'`));
+}
+
+type FoundEntry = Awaited<ReturnType<typeof selectEntries>>[number];
+
+const putIntoWords = ({ what, person, ...entry }: FoundEntry) => ({
+  ...entry,
+  description: describe(what, person),
+});
+
+export type ActivityEntry = ReturnType<typeof putIntoWords>;
+
+/** What Staff Members changed, the latest first. */
+export async function listActivity(
+  { db }: Dependencies,
+  actor: StaffMember,
+  filter: ActivityFilter = {},
+) {
+  requirePermission(actor, "activity:view");
+  const { staffMemberId, from, to, page = 1 } = activityFilterInput.parse(filter);
+  const { timeZone } = await readStore(db);
+  const found = await selectEntries(db)
     .where(
       and(
         staffMemberId ? eq(activity.staffMemberId, staffMemberId) : undefined,
@@ -312,12 +348,18 @@ export async function listActivity(
     .offset((page - 1) * ENTRIES_PER_PAGE);
 
   return {
-    entries: found.slice(0, ENTRIES_PER_PAGE).map(({ what, person, ...entry }) => ({
-      ...entry,
-      description: describe(what, person),
-    })),
+    entries: found.slice(0, ENTRIES_PER_PAGE).map(putIntoWords),
     hasOlder: found.length > ENTRIES_PER_PAGE,
   };
+}
+
+/** What happened to one Order, from the start, for everyone who may see the Order. */
+export async function listOrderActivity({ db }: Dependencies, actor: StaffMember, number: number) {
+  requirePermission(actor, "orders:view");
+  const found = await selectEntries(db)
+    .where(eq(sql`(${activity.what} ->> 'number')`, String(number)))
+    .orderBy(asc(activity.at), asc(activity.id));
+  return found.map(putIntoWords);
 }
 
 /** Everyone the Activity Log can be narrowed to, by name. */

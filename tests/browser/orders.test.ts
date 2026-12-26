@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
-import { variant } from "@/server/db/schema";
+import { eq, inArray } from "drizzle-orm";
+import { customer as customerTable, order as orderTable, variant } from "@/server/db/schema";
 import { arriveAs, test } from "../support/visitor";
 
 const heading = (page: Page) => page.getByRole("heading", { level: 1 });
@@ -280,4 +280,137 @@ test("Support looks an Order up without a way to create one", async ({
   await expect(heading(page)).toHaveText("Not part of your Role");
   await page.goto("/orders/99999999999");
   await expect(page.getByRole("heading", { name: "Nothing here" })).toBeVisible();
+});
+
+test("a Manager takes an Order to the Customer's door, and sees what happened", async ({
+  page,
+  addStaff,
+  addProducts,
+  findVariants,
+  order,
+}) => {
+  const word = await addProducts(1);
+  const number = await order((await findVariants(word))[0]!.id);
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/orders/${number}`);
+  const payment = card(page, "Payment");
+  const shipping = card(page, "Shipping");
+  const notes = card(page, "Internal notes");
+
+  await page.getByRole("button", { name: "Correct the address" }).click();
+  await page.getByLabel("Shipping address").fill("2 Oak Lane\nSalem");
+  await page.getByRole("button", { name: "Save address" }).click();
+  await expect(page.getByText("Saved the shipping address.")).toBeFocused();
+  await expect(card(page, "Customer")).toContainText("2 Oak Lane\nSalem");
+  await notes.getByLabel("Notes for colleagues").fill("Ring twice.");
+  await notes.getByRole("button", { name: "Save notes" }).click();
+  await expect(page.getByText("Saved the notes.")).toBeFocused();
+
+  // Before it is paid.
+  await shipping.getByRole("button", { name: "Mark Shipped" }).click();
+  await expect(page.getByText("The Order is now Shipped.")).toBeFocused();
+  await expect(page.getByRole("button", { name: "Correct the address" })).toHaveCount(0);
+  await shipping.getByLabel("Carrier").fill("UPS");
+  await shipping.getByLabel("Tracking number").fill("1Z999");
+  await shipping.getByRole("button", { name: "Save carrier and tracking number" }).click();
+  await expect(page.getByText("Saved the carrier and tracking number.")).toBeFocused();
+  await shipping.getByRole("button", { name: "Mark Delivered" }).click();
+  await expect(page.getByText("The Order is now Delivered.")).toBeFocused();
+  await expect(shipping.getByRole("button", { name: /^Mark/ })).toHaveCount(0);
+
+  await expect(payment).toContainText("This does not collect any");
+  await payment.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText("The payment was recorded.")).toBeFocused();
+  await expect(payment.getByRole("button")).toHaveCount(0);
+
+  await page.reload();
+  await expect(payment.getByRole("definition").first()).toHaveText("Paid");
+  await expect(shipping.getByRole("definition")).toHaveText("Delivered");
+  await expect(shipping.getByLabel("Carrier")).toHaveValue("UPS");
+  await expect(shipping.getByLabel("Tracking number")).toHaveValue("1Z999");
+  await expect(notes.getByLabel("Notes for colleagues")).toHaveValue("Ring twice.");
+  await expect(card(page, "Order Lines").getByRole("textbox")).toHaveCount(0);
+  await expect(card(page, "What happened").getByRole("listitem")).toContainText([
+    `Created Order #${number} for Bo Reyes`,
+    `Changed the shipping address of Order #${number}`,
+    `Changed the internal notes of Order #${number}`,
+    `Marked Order #${number} Shipped`,
+    "Changed the carrier",
+    "Changed the tracking number",
+    `Marked Order #${number} Delivered`,
+    `Recorded the payment of Order #${number}by Cleo Hart`,
+  ]);
+});
+
+test("a correction of the address that comes too late is explained, and not lost", async ({
+  page,
+  addStaff,
+  addProducts,
+  findVariants,
+  order,
+  openOnAnotherDevice,
+}) => {
+  const word = await addProducts(1);
+  const number = await order((await findVariants(word))[0]!.id);
+  await arriveAs(page, await addStaff({ role: "manager" }));
+  await page.goto(`/orders/${number}`);
+  await page.getByRole("button", { name: "Correct the address" }).click();
+  await page.getByLabel("Shipping address").fill("2 Oak Lane");
+
+  const colleague = await openOnAnotherDevice();
+  await arriveAs(colleague, await addStaff({ role: "support" }));
+  await colleague.goto(`/orders/${number}`);
+  await colleague.getByRole("button", { name: "Mark Shipped" }).click();
+  await expect(colleague.getByText("The Order is now Shipped.")).toBeVisible();
+  await page.getByRole("button", { name: "Save address" }).click();
+
+  await expect(
+    page.getByText(
+      `The shipping address can no longer change, because Order #${number} is already Shipped.`,
+    ),
+  ).toBeFocused();
+  await expect(page.getByLabel("Shipping address")).toHaveValue("2 Oak Lane");
+});
+
+test("Support ships several Orders at once from the list, but records no payment", async ({
+  page,
+  db,
+  addStaff,
+  addProducts,
+  findVariants,
+  order,
+}) => {
+  const word = await addProducts(1);
+  const { id } = (await findVariants(word))[0]!;
+  const numbers = [await order(id), await order(id), await order(id)];
+  const customer = `${word} Lund`;
+  // So that a search finds these alone.
+  const orders = db.select({ id: orderTable.customerId }).from(orderTable);
+  await db
+    .update(customerTable)
+    .set({ name: customer })
+    .where(inArray(customerTable.id, orders.where(inArray(orderTable.number, numbers))));
+  await arriveAs(page, await addStaff({ role: "support" }));
+  await page.goto(`/orders/${numbers[0]}`);
+  await expect(page.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Correct the address" })).toHaveCount(0);
+  await expect(page.getByLabel("Notes for colleagues")).toHaveCount(0);
+  await page.getByLabel("Carrier").fill("UPS");
+  await page.getByRole("button", { name: "Mark Shipped" }).click();
+  await expect(page.getByText("The Order is now Shipped.")).toBeFocused();
+
+  await page.goto(`/orders?search=${encodeURIComponent(customer)}`);
+  const ship = page.getByRole("button", { name: "Mark selected Shipped" });
+  await ship.click();
+  await expect(page.getByText("Select at least one Order.")).toBeFocused();
+  await page.getByRole("button", { name: "Select all on this page" }).click();
+  await ship.click();
+  await expect(
+    page.getByText(`2 Orders are now Shipped. Order #${numbers[0]} is already Shipped.`),
+  ).toBeFocused();
+  await expect(page.getByRole("cell", { name: "Shipped" })).toHaveCount(3);
+  await expect(page.getByRole("checkbox", { checked: true })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: `Select Order #${numbers[1]}` }).check();
+  await ship.click();
+  await expect(page.getByText(`Order #${numbers[1]} is already Shipped.`)).toBeFocused();
 });
